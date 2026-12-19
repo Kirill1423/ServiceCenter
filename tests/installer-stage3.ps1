@@ -44,6 +44,20 @@ if(Test-Path -LiteralPath $BaselineSetup){
     if([version]$baselineVersion -ge [version]$Version){throw 'Unexpected baseline version'}
     "PASS isolated $baselineVersion baseline installed before upgrade"
 }
+$legacyFiles=@{}
+function Get-DiagnosticFiles {
+    if(Test-Path -LiteralPath $target){
+        Get-ChildItem -LiteralPath $target -Recurse -File -Force | Where-Object {$_.Name -match '(^\.~lock\.|\.(dmp|pdb|pyc|session|pfx|dpapi|bak|tmp)$)'}
+    }
+}
+function Get-DiagnosticStamp($item){
+    "$($item.CreationTimeUtc.Ticks)-$($item.LastWriteTimeUtc.Ticks)-$((Get-FileHash -LiteralPath $item.FullName).Hash)"
+}
+# Older local installers left diagnostics behind. Verify they have not been
+# replaced, and reject every new diagnostic file, including on a clean install.
+if([version]$Version -ge [version]'0.30.1'){
+    foreach($item in Get-DiagnosticFiles){$legacyFiles[$item.FullName]=Get-DiagnosticStamp $item}
+}
 for($i=0;$i -lt 2;$i++){
     $p=Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR='+$target),'/NOICONS' -WindowStyle Hidden -Wait -PassThru
     if($p.ExitCode -ne 0){throw 'Install or reinstall failed'}
@@ -52,9 +66,11 @@ if($before -ne (Get-FileHash (Join-Path $data 'state.json')).Hash){throw 'Setup 
 if((Get-FileHash (Join-Path $target 'ServiceCenter.dll')).Hash -ne (Get-FileHash (Join-Path $Payload 'ServiceCenter.dll')).Hash){throw 'Installed code differs'}
 if([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $target 'ServiceCenter.exe')).ProductVersion -notmatch ('^'+[regex]::Escape($Version)+'(?:\+|$)')){throw 'Installed version differs'}
 if([version]$Version -ge [version]'0.30.1'){
-    if(Get-ChildItem -LiteralPath $target -Recurse -File -Force | Where-Object {$_.Name -match '(^\.~lock\.|\.(dmp|pdb|pyc|session|pfx|dpapi|bak|tmp)$)'}|Select-Object -First 1){throw 'Private or temporary file included in setup'}
+    foreach($item in Get-DiagnosticFiles){
+        if($legacyFiles[$item.FullName] -ne (Get-DiagnosticStamp $item)){throw "Setup added or replaced diagnostic file $($item.Name)"}
+    }
     if(!(Test-Path (Join-Path $target 'ServiceCenter.UpdateHost.exe'))){throw 'Missing update helper'}
-    'PASS installed update helper and no private or temporary files'
+    "PASS installed update helper, no new private or temporary files ($($legacyFiles.Count) inherited)"
 }
 $env:SERVICECENTER_DATA=$data
 try{

@@ -345,8 +345,8 @@ internal sealed class SetupWizard : Window
             IsChecked=draft.CheckUpdates,Margin=new Thickness(0,2,0,12),Foreground=Brush("AppText")};
         check.Click+=(_,_)=>draft=draft with{CheckUpdates=check.IsChecked==true};body.Children.Add(check);
         if(draft.Role!=ComputerRole.Standalone)
-            body.Children.Add(Line(T("Связь между компьютерами настраивается в разделе «Сравнение песен».",
-                "Зв’язок між комп’ютерами налаштовується в розділі «Порівняння пісень»."),14,true));
+            body.Children.Add(Line(T("Связь между компьютерами настраивается в разделе «Компьютеры».",
+                "Зв’язок між комп’ютерами налаштовується в розділі «Комп’ютери»."),14,true));
         body.Children.Add(Line(T("Мастер доступен в «Настройки → Общие». Модели Джарвиса и субтитров автоматически не загружаются.",
             "Майстер доступний у «Налаштування → Загальні». Моделі Джарвіса й субтитрів автоматично не завантажуються."),14,true));
     }

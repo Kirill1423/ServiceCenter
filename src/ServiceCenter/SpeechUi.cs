@@ -26,7 +26,7 @@ public sealed partial class MainWindow
     }
     void RefreshSpeech()
     {
-        var snapshot=speechReceiver?.Buffer.Snapshot()??new SubtitleSnapshot("","stopped",0,default);
+        var snapshot=computerCaption??speechReceiver?.Buffer.Snapshot()??new SubtitleSnapshot("","stopped",0,default);
         if(speechStatus!=null)speechStatus.Text=snapshot.State switch{"waiting"=>T("Ожидание второго компьютера · только оператору","Очікування другого комп’ютера · лише оператору"),"connected"=>T("Подключено · только оператору","Підключено · лише оператору"),"paused"=>T("Распознавание приостановлено","Розпізнавання призупинено"),_=>T("Распознавание остановлено. Только оператору.","Розпізнавання зупинено. Лише оператору.")};
         if(speechText==null||speechRevision==snapshot.Revision)return;speechRevision=snapshot.Revision;speechText.Inlines.Clear();
         SuggestVerse(snapshot.State=="connected"?snapshot.Text:"");
@@ -50,6 +50,7 @@ public sealed partial class MainWindow
     }
     void SpeechSettings(StackPanel form)
     {
+        if(ComputerMode){LinkShortcut(form);return;}
         form.Children.Add(Text(T("Приём с компьютера распознавания","Приймання з комп’ютера розпізнавання")));
         form.Children.Add(Text(T("На втором компьютере запустите «Распознавание речи». Звук обрабатывается там; сюда поступает только текст.","На другому комп’ютері запустіть «Розпізнавання мовлення». Звук обробляється там; сюди надходить лише текст."),true));
         var addresses=new List<string>{"127.0.0.1"};foreach(var adapter in NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up))foreach(var value in adapter.GetIPProperties().UnicastAddresses)if(value.Address.AddressFamily==AddressFamily.InterNetwork&&SpeechPairing.LocalAddress(value.Address)&&!addresses.Contains(value.Address.ToString()))addresses.Add(value.Address.ToString());

@@ -29,7 +29,7 @@ public sealed class SenderWindow:Window
         Background=(Brush)FindResource("AppBackground");Foreground=(Brush)FindResource("AppText");FontFamily=new FontFamily("Segoe UI Variable, Segoe UI");Resources["ScrollRailBrush"]=Background;Resources["ScrollGripBrush"]=FindResource("AppMuted");Resources["ScrollActiveBrush"]=FindResource("AppAccent");
         SourceInitialized+=(_,_)=>{if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000)){int dark=1;DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(this).Handle,20,ref dark,4);}};
         var form=new StackPanel{Margin=new Thickness(24)};form.Children.Add(new TextBlock{Text="Распознавание речи · RU/UK",FontSize=24,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,12)});
-        Add("Код подключения из настроек основной программы / Код підключення",pairing);Add("Аудиовход / Аудіовхід",devices);devices.SelectionChanged+=(_,_)=>UpdateChannels();
+        Add("Для связи с местным «Центром служения» оставьте поле пустым / Для місцевого підключення залиште поле порожнім",pairing);Add("Аудиовход / Аудіовхід",devices);devices.SelectionChanged+=(_,_)=>UpdateChannels();
         var refresh=Button("Обновить устройства / Оновити пристрої",RefreshDevices);editors.Add(refresh);form.Children.Add(refresh);Add("Канал: 0 — смешать доступные / Канал: 0 — змішати доступні",channels);
         Add("Многоязычная модель Whisper / Багатомовна модель Whisper",model);var chooseModel=Button("Выбрать модель… / Обрати модель…",()=>{var file=new OpenFileDialog{Filter="Whisper GGML|*.bin"};if(file.ShowDialog(this)==true)model.Text=file.FileName;});editors.Add(chooseModel);form.Children.Add(chooseModel);
         download.Content="Загрузить бесплатную tiny / Завантажити безкоштовну tiny";download.Click+=async(_,_)=>{downloading=Download();try{await downloading;}finally{downloading=null;}};form.Children.Add(download);
@@ -39,7 +39,7 @@ public sealed class SenderWindow:Window
         Content=new ScrollViewer{Content=form,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};RefreshDevices();Restore();
         Closing+=async(_,e)=>{if(closing)return;e.Cancel=true;closing=true;await Stop();await Dispatcher.InvokeAsync(Close,System.Windows.Threading.DispatcherPriority.Background);};
         meter.Tick+=(_,_)=>level.Value=currentSession?.Level??0;meter.Start();Closed+=(_,_)=>meter.Stop();
-        void Add(string caption,UIElement value){form.Children.Add(new TextBlock{Text=caption,Foreground=(Brush)FindResource("AppMuted"),Margin=new Thickness(3,12,3,4)});form.Children.Add(value);}
+        void Add(string caption,UIElement value){form.Children.Add(new TextBlock{Text=caption,TextWrapping=TextWrapping.Wrap,Foreground=(Brush)FindResource("AppMuted"),Margin=new Thickness(3,12,3,4)});form.Children.Add(value);}
     }
     Button Button(string caption,Action action){var value=new Button{Content=caption,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6)};value.Click+=(_,_)=>action();return value;}
     void RefreshDevices()
@@ -58,7 +58,16 @@ public sealed class SenderWindow:Window
         if(running!=null)return;
         try
         {
-            var code=SpeechPairing.Parse(pairing.Text);if(devices.SelectedItem is not InputDevice input)throw new InvalidOperationException("Выберите аудиовход / Оберіть аудіовхід");if(!File.Exists(model.Text))throw new FileNotFoundException("Выберите или загрузите модель / Оберіть або завантажте модель");
+            Controls(false);stop.IsEnabled=false;
+            SpeechPairing code;
+            if(string.IsNullOrWhiteSpace(pairing.Text))
+            {
+                try{code=await LocalSpeechLink.Read(CancellationToken.None);}
+                catch(Exception){throw new InvalidOperationException("Включите субтитры в «Настройки → Компьютеры» на этом ПК / Увімкніть субтитри в «Налаштування → Комп’ютери» на цьому ПК.");}
+                if(!IsLoaded||closing)return;
+            }
+            else code=SpeechPairing.Parse(pairing.Text);
+            if(devices.SelectedItem is not InputDevice input)throw new InvalidOperationException("Выберите аудиовход / Оберіть аудіовхід");if(!File.Exists(model.Text))throw new FileNotFoundException("Выберите или загрузите модель / Оберіть або завантажте модель");
             if(Path.GetFileName(model.Text).Contains(".en.",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Для RU/UK нужна многоязычная модель / Для RU/UK потрібна багатомовна модель");
             int selected=(int)(channels.SelectedItem??0),cpu=(int)threads.SelectedItem;string path=model.Text;
             Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"settings.json"),JsonSerializer.Serialize(new SenderSettings(path,input.Id,selected,cpu)));

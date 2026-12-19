@@ -60,7 +60,7 @@ public sealed partial class MainWindow:Window
         saveTimer.Tick+=(s,e)=>{saveTimer.Stop();Persist();};
         SizeChanged+=(s,e)=>{if(workspaceBuilt)ApplyWorkspaceLayout();Schedule();};LocationChanged+=(s,e)=>Schedule();StateChanged+=(s,e)=>Schedule();
         Closing+=SaveAndClose;
-        InitUpdates();
+        InitUpdates();InitComputerLink();
         PreviewKeyDown+=OnKey;
         ready=true;state.CleanExit=false;AddHistory(T("Программа открыта","Програму відкрито"));Persist();
     }

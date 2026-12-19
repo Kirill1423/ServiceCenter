@@ -35,7 +35,7 @@ public sealed partial class MainWindow
                 materialChannel=null;
                 if(closingWindow)return;
                 refreshComparisonSettings?.Invoke();
-                if(!token.IsCancellationRequested)status.Text=T("Обмен прерван. Подключитесь заново в настройках сравнения.",
+                if(!ComputerMode&&!token.IsCancellationRequested)status.Text=T("Обмен прерван. Подключитесь заново в настройках сравнения.",
                     "Обмін перервано. Підключіться знову в налаштуваннях порівняння.");
             });
         }

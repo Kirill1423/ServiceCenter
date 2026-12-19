@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     string? assistantPair;
     string AssistantName=>"J.A.R.V.I.S.";
     void AssistantPreferences(){Settings();SelectSettingsCategory("assistant");}
-    Task<string> AskModel(Turn[] turns,CancellationToken token)=>assistantPair==null
+    Task<string> AskModel(Turn[] turns,CancellationToken token)=>WaitingForModel?throw new InvalidOperationException(T("Джарвис на втором ПК недоступен.","Джарвіс на другому ПК недоступний.")):assistantPair==null
         ?TrialModel(state.AssistantModel).Ask(turns,token):ModelRelay.Ask(assistantPair,turns,token);
 
     void AssistantSettings(StackPanel form)
@@ -49,6 +49,7 @@ public sealed partial class MainWindow
         var stop=Button(T("Остановить","Зупинити"),()=>modelJob?.Cancel());stop.Visibility=Visibility.Collapsed;
         bench.Children.Add(stop);
         var report=new StackPanel{Tag="ModelReport"};form.Children.Add(report);DrawReports(report);
+        int networkStart=form.Children.Count;
         Heading(T("Доступ со второго компьютера","Доступ із другого комп’ютера"));
         var shared=new CheckBox{Content=T("Разрешить общий чат и память по коду","Дозволити спільний чат і пам’ять за кодом"),
             Margin=new Thickness(3,8,3,8),IsChecked=assistantRelay==null||shareJournalActive};
@@ -179,5 +180,6 @@ public sealed partial class MainWindow
          assistantPair=sharedPair=null;LoadConversation(jarvisJournal.Read());return Task.FromResult(T("Отключено","Від’єднано"));})));
         if(assistantPair!=null)remoteInfo.Text=T("Подключено к другому ПК","Під’єднано до іншого ПК");
         Refresh();
+        if(ComputerMode){form.Children.RemoveRange(networkStart,form.Children.Count-networkStart);LinkShortcut(form);}
     }
 }

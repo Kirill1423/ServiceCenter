@@ -40,6 +40,13 @@ public sealed partial class MainWindow
     }
     void ComparisonSettings(StackPanel form)
     {
+        if(ComputerMode)
+        {
+            LinkShortcut(form);
+            form.Children.Add(Button(T("К сравнению песен","До порівняння пісень"),OpenComparison));
+            form.Children.Add(PairedSongsOption());
+            return;
+        }
         var role=Options([T("Основной компьютер","Основний комп’ютер"),T("Второй компьютер","Другий комп’ютер"),T("Автономно","Автономно")],state.Standalone?2:state.ComparisonPrimary?0:1);
         role.Tag="ComparisonRole";
         var hint=Text("",true);
@@ -84,9 +91,7 @@ public sealed partial class MainWindow
         form.Children.Add(actions);form.Children.Add(note);
         form.Children.Add(Text(T("Обмен материалами","Обмін матеріалами")));
         var indicator=Text("",true);indicator.Tag="MaterialConnection";form.Children.Add(indicator);
-        var automatic=new CheckBox{Tag="SendPairedSongs",Content=T("Отправлять вторую версию при создании пары PPTX",
-            "Надсилати другу версію під час створення пари PPTX"),IsChecked=state.SendPairedSongs,Foreground=fg,Margin=new Thickness(3,8,3,6)};
-        automatic.Click+=(_,_)=>{state.SendPairedSongs=automatic.IsChecked==true;Persist();};
+        var automatic=PairedSongsOption();
         form.Children.Add(automatic);
         form.Children.Add(Text(T("Основной ПК отправляет титры, второй — версию для зала. Другие материалы отправляйте через правую кнопку мыши. Входящие сохраняются в «Материалы → Полученные» без вывода на экран.",
             "Основний ПК надсилає титри, другий — версію для зали. Інші матеріали надсилайте правою кнопкою миші. Отримане зберігається в «Матеріали → Отримані» без виведення на екран."),true));
@@ -146,6 +151,7 @@ public sealed partial class MainWindow
             state.Standalone=role.SelectedIndex==2;
             state.ComparisonPrimary=main||state.Standalone;
             if(!TryPersist())return false;
+            settingsForms.Remove("computers");
             RefreshComputerSummary();
             note.Text=T("Настройки сохранены.","Налаштування збережено.");return true;
         }
@@ -213,5 +219,12 @@ public sealed partial class MainWindow
         };
         remote.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter&&connect.IsEnabled&&!ComparisonConnected){e.Handled=true;connect.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));}};
         Refresh();
+    }
+    CheckBox PairedSongsOption()
+    {
+        var automatic=new CheckBox{Tag="SendPairedSongs",Content=T("Отправлять вторую версию при создании пары PPTX",
+            "Надсилати другу версію під час створення пари PPTX"),IsChecked=state.SendPairedSongs,Foreground=fg,Margin=new Thickness(3,8,3,6)};
+        automatic.Click+=(_,_)=>{state.SendPairedSongs=automatic.IsChecked==true;Persist();};
+        return automatic;
     }
 }

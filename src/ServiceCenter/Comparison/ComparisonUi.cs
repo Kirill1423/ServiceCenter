@@ -16,7 +16,7 @@ public sealed partial class MainWindow
         if(!ComparisonConnected)
         {
             if(center.Content!=settingsRoot||settingsRoot==null)Settings();
-            SelectSettingsCategory("comparison");
+            SelectSettingsCategory(ComputerMode?"computers":"comparison");
             return;
         }
         comparison??=new ComparisonPane(this);

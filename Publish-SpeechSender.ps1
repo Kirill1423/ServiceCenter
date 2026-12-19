@@ -9,7 +9,7 @@ $payload=Join-Path $PSScriptRoot "artifacts/release-$version/speech-sender"
 & (Join-Path $PSScriptRoot 'Prepare-SpeechAssets.ps1') -SkipSample
 & $Dotnet restore (Join-Path $PSScriptRoot 'src/ServiceCenter.SpeechSender/ServiceCenter.SpeechSender.csproj') -r win-x64 --configfile (Join-Path $PSScriptRoot 'artifacts/music-nuget.config') -p:NuGetAudit=false
 if($LASTEXITCODE -ne 0){throw 'Speech sender restore failed'}
-& $Dotnet publish (Join-Path $PSScriptRoot 'src/ServiceCenter.SpeechSender/ServiceCenter.SpeechSender.csproj') -r win-x64 -c Release --self-contained true --no-restore -o $payload
+& $Dotnet publish (Join-Path $PSScriptRoot 'src/ServiceCenter.SpeechSender/ServiceCenter.SpeechSender.csproj') -r win-x64 -c Release --self-contained true -p:DebugType=None -p:DebugSymbols=false --no-restore -o $payload
 if($LASTEXITCODE -ne 0){throw 'Speech sender publish failed'}
 $licenses=Join-Path $payload 'licenses';New-Item -ItemType Directory -Force $licenses,(Join-Path $payload 'models')|Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tools/speech-models/ggml-tiny.bin') -Destination (Join-Path $payload 'models/ggml-tiny.bin') -Force
@@ -33,7 +33,7 @@ foreach($entry in $deps.libraries.PSObject.Properties | Where-Object {$_.Value.t
     Get-ChildItem $source -File -Recurse | Where-Object Name -match '^(license|copying|notice|third.party)' | ForEach-Object {$destination=Join-Path $to $_.FullName.Substring($source.Length+1);New-Item -ItemType Directory -Force (Split-Path $destination)|Out-Null;Copy-Item -LiteralPath $_.FullName -Destination $destination -Force}
     Get-ChildItem $source -File -Filter '*.nuspec' | Copy-Item -Destination $to -Force
 }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/19-subtitles.md') -Destination (Join-Path $payload 'README.md') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/43-update-0311.md') -Destination (Join-Path $payload 'README.md') -Force
 $sample=Join-Path $PSScriptRoot 'artifacts/speech-test-jfk.wav'
 if(Test-Path $sample){
     $check=[Diagnostics.ProcessStartInfo]::new((Join-Path $payload 'ServiceCenter.SpeechSender.exe'));$check.UseShellExecute=$false;$check.CreateNoWindow=$true;$check.WindowStyle=[Diagnostics.ProcessWindowStyle]::Hidden;$check.ArgumentList.Add('--verify');$check.ArgumentList.Add($sample)

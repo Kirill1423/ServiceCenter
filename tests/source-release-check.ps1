@@ -43,6 +43,11 @@ if(!$NativeBaseline -and [version]$Version -ge [version]'0.30.1'){
         foreach($file in @('README.md','src/ServiceCenter.UpdateHost/Program.cs','src/ServiceCenter/Updates/ReleaseTicket.cs','src/ServiceCenter/Updates/UpdateUi.cs','src/ServiceCenter/Updates/ReleaseFeed.cs','src/ServiceCenter/Updates/UpdateBackup.cs','tests/Update301Checks/Program.cs','src/ServiceCenter.Speech/SpeechReceiver.cs','src/ServiceCenter.SpeechSender/RecognitionSession.cs','Sign-Release.ps1','Prepare-PublicBuild.ps1','docs/41-update-0301.md')){
             if(!$zip.GetEntry($file)){throw "Missing public source: $file"}
         }
+        if([version]$Version -ge [version]'0.31.1'){
+            foreach($file in @('src/ServiceCenter/Computers/ComputerLink.cs','src/ServiceCenter/Computers/ComputerSettings.cs','src/ServiceCenter/Computers/ComputerServices.cs','src/ServiceCenter.Speech/LocalSpeechLink.cs','tests/Update311Checks/Program.cs','tests/Update311Checks/Update311Checks.csproj','docs/43-update-0311.md','Publish-SpeechSender.ps1')){
+                if(!$zip.GetEntry($file)){throw "Missing pairing source: $file"}
+            }
+        }
         if([version]$Version -ge [version]'0.31.0'){
             foreach($file in @('src/ServiceCenter/Setup/ComputerSetup.cs','src/ServiceCenter/Setup/SetupWizard.cs','src/ServiceCenter/Setup/SetupSettings.cs','tests/Update31Checks/Program.cs','tests/Update31Checks/Update31Checks.csproj','docs/42-update-0310.md')){
                 if(!$zip.GetEntry($file)){throw "Missing initial setup source: $file"}

@@ -28,7 +28,10 @@ try{
     $signature=$rsa.SignData($bytes,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)
     $packet=[Convert]::ToBase64String($bytes)+'.'+[Convert]::ToBase64String($signature)
     $packet|Set-Content (Join-Path $dir "$version.signed") -Encoding utf8NoBOM -NoNewline
-    @("$hash  $($exe.Name)","$zipHash  $($source.Name)")|Set-Content (Join-Path $dir "ServiceCenter-$version-SHA256.txt") -Encoding utf8NoBOM
+    $speech=Get-Item -LiteralPath (Join-Path $dir "ServiceCenter-SpeechSender-$version.zip") -ErrorAction SilentlyContinue
+    $checksums=@("$hash  $($exe.Name)","$zipHash  $($source.Name)")
+    if($speech){$checksums+="$((Get-FileHash $speech.FullName -Algorithm SHA256).Hash)  $($speech.Name)"}
+    $checksums|Set-Content (Join-Path $dir "ServiceCenter-$version-SHA256.txt") -Encoding utf8NoBOM
     @(
         "## Центр служения · $version"
         ''
@@ -37,6 +40,10 @@ try{
             ''
         }
         $ru
+        if($speech){
+            ''
+            "Для субтитров на втором ПК распакуйте **$($speech.Name)**. [Как связать компьютеры](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/43-update-0311.md)"
+        }
         ''
         "Для установки на Windows 10/11 x64 скачайте **$($exe.Name)**. Закройте программу перед запуском установщика. Настройки → Обновления."
         ''
@@ -47,6 +54,10 @@ try{
             ''
         }
         $uk
+        if($speech){
+            ''
+            "Для субтитрів на другому ПК розпакуйте **$($speech.Name)**. [Як підключити комп’ютери](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/43-update-0311.md)"
+        }
         ''
         "Для встановлення на Windows 10/11 x64 завантажте **$($exe.Name)**. Закрийте програму перед запуском інсталятора. Налаштування → Оновлення."
         ''

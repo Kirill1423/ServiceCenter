@@ -22,10 +22,17 @@ public sealed partial class MainWindow
         launch.Tag="OpenComputerSetup";form.Children.Add(launch);
     }
     bool CanConfigureComputer()=>!closingWindow&&!ServiceRunning&&!recoveryPending&&videoScreen==null&&output?.Live!=true&&
-        !ComparisonConnected&&comparisonConnecting==null&&!fetchingSetup;
+        !ComputerMode&&!ComparisonConnected&&comparisonConnecting==null&&!fetchingSetup;
 
     void OpenComputerSetup()
     {
+        if(ComputerMode)
+        {
+            SelectSettingsCategory("computers");
+            ShowNotice(NoticeLevel.Warning,T("Компьютер привязан","Комп’ютер прив’язано"),
+                T("Для смены роли сначала отмените подключение или удалите привязку.","Щоб змінити роль, спершу скасуйте підключення або видаліть прив’язку."));
+            return;
+        }
         if(!CanConfigureComputer())
         {
             ShowNotice(NoticeLevel.Warning,T("Настройка временно недоступна","Налаштування тимчасово недоступне"),

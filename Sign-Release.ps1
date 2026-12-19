@@ -28,7 +28,9 @@ try{
     $signature=$rsa.SignData($bytes,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)
     $packet=[Convert]::ToBase64String($bytes)+'.'+[Convert]::ToBase64String($signature)
     $packet|Set-Content (Join-Path $dir "$version.signed") -Encoding utf8NoBOM -NoNewline
-    $speech=Get-Item -LiteralPath (Join-Path $dir "ServiceCenter-SpeechSender-$version.zip") -ErrorAction SilentlyContinue
+    [xml]$sender=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'src/ServiceCenter.SpeechSender/ServiceCenter.SpeechSender.csproj') -Raw
+    $speechVersion=[string]$sender.Project.PropertyGroup.Version
+    $speech=Get-Item -LiteralPath (Join-Path $dir "ServiceCenter-SpeechSender-$speechVersion.zip") -ErrorAction SilentlyContinue
     $checksums=@("$hash  $($exe.Name)","$zipHash  $($source.Name)")
     if($speech){$checksums+="$((Get-FileHash $speech.FullName -Algorithm SHA256).Hash)  $($speech.Name)"}
     $checksums|Set-Content (Join-Path $dir "ServiceCenter-$version-SHA256.txt") -Encoding utf8NoBOM

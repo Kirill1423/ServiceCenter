@@ -140,14 +140,19 @@ public sealed partial class MainWindow
                 if(!primary)Note(T("В модуле «Распознавание речи» версии 0.31.1 оставьте код пустым и нажмите «Начать».",
                     "У модулі «Розпізнавання мовлення» версії 0.31.1 залиште код порожнім і натисніть «Почати»."));
                 Note(T("Адрес основного ПК. Если он изменился, исправьте его на обоих компьютерах.","Адреса основного ПК. Якщо вона змінилася, виправте її на обох комп’ютерах."));
-                var address=new ComboBox{IsEditable=true,ItemsSource=primary?ComparisonAddresses():null,Text=pair.Address.Host,Margin=new Thickness(3)};
+                var address=new TextBox{Tag="LinkedComputerAddress",Text=pair.Address.Host,MaxLength=15,Margin=new Thickness(3)};
                 form.Children.Add(address);
-                Command("ReconnectComputer",T("Применить и переподключить","Застосувати й перепідключити"),async()=>await Change(()=>{
-                    var ip=IPAddress.Parse(address.Text.Trim());
-                    if(!SpeechPairing.LocalAddress(ip)||ip.GetAddressBytes().Length!=4)throw new ArgumentException();
-                    return Task.FromResult<ComputerPair?>(pair with{Address=pair.Address with{Host=ip.ToString()},Model=model.IsChecked==true,
-                        Journal=model.IsChecked==true&&journal.IsChecked==true,Captions=speech?.IsChecked==true});
-                }),true);
+                if(primary)Note(T("Адреса этого ПК   ·   ","Адреси цього ПК   ·   ")+string.Join(", ",ComparisonAddresses()));
+                Command("ReconnectComputer",T("Применить и переподключить","Застосувати й перепідключити"),async()=>{
+                    var value=address.Text.Trim();
+                    if(!IPAddress.TryParse(value,out var ip)||ip.GetAddressBytes().Length!=4||!SpeechPairing.LocalAddress(ip)||ip.ToString()!=value)
+                    {
+                        error.Text=T("Введите локальный IPv4-адрес основного ПК.","Введіть локальну IPv4-адресу основного ПК.");
+                        address.Focus();address.SelectAll();return;
+                    }
+                    await Change(()=>Task.FromResult<ComputerPair?>(pair with{Address=pair.Address with{Host=value},Model=model.IsChecked==true,
+                        Journal=model.IsChecked==true&&journal.IsChecked==true,Captions=speech?.IsChecked==true}));
+                },true);
             }
             else Note(T("Не удалось прочитать привязку Windows. Удалите её и создайте новую на обоих ПК.",
                         "Не вдалося прочитати прив’язку Windows. Видаліть її та створіть нову на обох ПК."));

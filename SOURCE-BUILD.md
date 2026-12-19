@@ -1,4 +1,4 @@
-# ServiceCenter 0.31.1 source and build inputs
+# ServiceCenter 0.31.2 source and build inputs
 
 The source archive preserves the relative `src/ServiceCenter`, `src/Unigram`,
 `src/Win2D` and `src/wallet-engine` layout. Unigram's submodules and the applied
@@ -77,7 +77,7 @@ set the remaining environment variables. Downloads are required on first build.
    Use `./build.ps1 -PackageOnly` to skip the development suites. Both modes
    check the output process and native payload.
 8. Compile the separate installer test with `tools/inno/ISCC.exe /DTestBuild
-   installer/ServiceCenter.iss` and run `tests/installer-stage3.ps1 -Version 0.31.1 -BaselineSetup artifacts/ServiceCenter-Test-Setup-0.30.1.exe`.
+   installer/ServiceCenter.iss` and run `tests/installer-stage3.ps1 -Version 0.31.2 -BaselineSetup artifacts/ServiceCenter-Test-Setup-0.30.1.exe`.
 9. `Package-Source.ps1` packages the accompanying application source. No
    generated binaries, live profiles, credentials or user presentation files
    are included in that archive.
@@ -85,9 +85,9 @@ set the remaining environment variables. Downloads are required on first build.
 Build results are not claimed to be bit-for-bit reproducible. Live Telegram
 authorization, actual sending and Windows 10 require user-environment validation.
 
-## Release 0.31.1 layout
+## Release 0.31.2 layout
 
-The application payload is built under artifacts/release-0.31.1/app. This version requires the matching Telegram client under artifacts/Unigram-0.30.0 for the private history command and concurrent jobs. Publish-Unigram.ps1 prepares that component. The build script copies it into the new payload, prepares notices and passes version and payload arguments to Inno Setup. Run tests/source-release-check.ps1 -Version 0.31.1 on the resulting source archive.
+The application payload is built under artifacts/release-0.31.2/app. This version requires the matching Telegram client under artifacts/Unigram-0.30.0 for the private history command and concurrent jobs. Publish-Unigram.ps1 prepares that component. The build script copies it into the new payload, prepares notices and passes version and payload arguments to Inno Setup. Run tests/source-release-check.ps1 -Version 0.31.2 on the resulting source archive.
 
 Update311Checks starts two isolated local windows and exercises pairing, reconnect, simulated model requests and live caption transport. Publish-SpeechSender.ps1 builds the optional speech ZIP separately. Use Prepare-SpeechAssets.ps1 for the pinned model and speech test sample.
 

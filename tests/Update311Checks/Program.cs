@@ -97,6 +97,12 @@ static class Program
         async Task Enable(MainWindow window,StateStore profile,bool primary)
         {
             var panel=Get<Button>(window,"ReconnectComputer").Parent;
+            var address=Get<TextBox>(window,"LinkedComputerAddress");
+            Check(address.IsVisible&&!address.IsReadOnly&&address.Text=="127.0.0.1","Visible, editable primary IP");
+            address.Text="203.0.113.1";
+            Click(window,"ReconnectComputer");
+            Check(ComputerPair.Read(FileFor(profile)).Address.Host=="127.0.0.1"&&address.Text=="203.0.113.1","Reject non-LAN address without saving or discarding input");
+            address.Text="127.0.0.1";
             var options=Find<CheckBox>(panel).ToList();
             Check(options.Count==(primary?2:3),"Role-specific service controls");
             foreach(var option in options)
@@ -113,6 +119,14 @@ static class Program
         await Until(()=>Ready(main)&&Ready(other),"Restored connection with optional services disabled on second PC");
         await Enable(other,b,false);
         await Until(()=>Ready(main)&&Ready(other)&&Field(main,"sharedPair")!=null,"Apply settings reconnects automatically");
+        foreach(var window in new[]{main,other})
+        {
+            Get<TextBox>(window,"LinkedComputerAddress").Text="127.0.0.2";
+            Click(window,"ReconnectComputer");
+            await Until(()=>!(bool)Field(window,"computerBusy")!&&Get<TextBox>(window,"LinkedComputerAddress").Text=="127.0.0.2","New address displayed after apply");
+        }
+        await Until(()=>Ready(main)&&Ready(other)&&Field(main,"sharedPair")!=null,"Both roles reconnect on the new address");
+        Check(ComputerPair.Read(FileFor(a)).Address.Key==first.Address.Key&&ComputerPair.Read(FileFor(b)).Address.Key==first.Address.Key,"No new pairing required");
         other.Close();await Until(()=>!other.IsVisible&&!Ready(main),"Disconnect shared services");
         main.Close();await Until(()=>!main.IsVisible,"Close paired host");
         other=Open(b);await Task.Delay(300);main=Open(a);
@@ -144,6 +158,6 @@ static class Program
         app.Startup+=async(_,_)=>{try{await Run();}catch(Exception ex){error=ex;}finally{app.Shutdown();}};
         app.Run();
         if(error!=null){Console.Error.WriteLine(error);return 1;}
-        Console.WriteLine("UPDATE 0.31.1 CHECKS PASSED");return 0;
+        Console.WriteLine("UPDATE 0.31.2 CHECKS PASSED");return 0;
     }
 }

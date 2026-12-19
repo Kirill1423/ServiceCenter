@@ -1,0 +1,28 @@
+ServiceCenter Speech Sender 0.10.0
+
+Application and LAN transport: GNU GPL version 3, matching ServiceCenter sources.
+No speech or audio history is included or stored by this application.
+
+Whisper.net and CPU/NoAvx runtimes 1.9.1, MIT.
+Source: https://github.com/sandrohanea/whisper.net
+Pinned wrapper commit: 98278acc38ae23590cdfa9859f78f089abae52a7.
+Native whisper.cpp revision: f24588a272ae8e23280d9c220536437164e6ed28.
+Source: https://github.com/ggml-org/whisper.cpp
+Build recipes: whisper.net .github/workflows at the pinned commit.
+Native upstream license files and AUTHORS are included alongside this notice.
+
+Bundled model: multilingual ggml-tiny.bin, 77,691,713 bytes.
+Repository revision: ggerganov/whisper.cpp 5359861c739e955e79d9a303bcbc70fb988958b1.
+https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin
+SHA-256: BE07E048E1E599AD46341C8D2A135645097A538221678B7ACDD1B1919C6E1B21
+Original Whisper model source: https://github.com/openai/whisper, MIT.
+The .en English-only models are not the intended model for RU/UK transcription.
+
+NAudio 2.2.1, MIT. Microsoft .NET 10 and WindowsDesktop runtime notices included.
+Native CPU files import release Microsoft Visual C++ 2022 CRT and VCOMP140;
+these redistributable files are supplied app-locally. The original Microsoft
+runtime license and a plain-text copy are included; no system runtime install
+or Windows certificate trust-store modification is performed.
+
+The application has no paid API, cloud transcription connection or account.
+Only recognized text travels to the paired local-network operator via TLS.

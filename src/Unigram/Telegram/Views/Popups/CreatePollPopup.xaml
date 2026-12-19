@@ -1,0 +1,1233 @@
+﻿<controls:ModalPopup x:Class="Telegram.Views.Popups.CreatePollPopup"
+                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:local="using:Telegram.Views.Popups"
+                     xmlns:controls="using:Telegram.Controls"
+                     xmlns:messages="using:Telegram.Controls.Messages"
+                     xmlns:drawers="using:Telegram.Controls.Drawers"
+                     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+                     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
+                     mc:Ignorable="d"
+                     DefaultButton="None"
+                     Padding="0,16,0,0">
+
+    <controls:ModalPopup.Resources>
+        <Style x:Key="FlippedCheckBoxStyle"
+               TargetType="CheckBox">
+            <Setter Property="Background"
+                    Value="{ThemeResource CheckBoxBackgroundUnchecked}" />
+            <Setter Property="Foreground"
+                    Value="{ThemeResource CheckBoxForegroundUnchecked}" />
+            <Setter Property="BorderBrush"
+                    Value="{ThemeResource CheckBoxBorderBrushUnchecked}" />
+            <Setter Property="Padding"
+                    Value="0" />
+            <Setter Property="HorizontalAlignment"
+                    Value="Stretch" />
+            <Setter Property="VerticalAlignment"
+                    Value="Top" />
+            <Setter Property="HorizontalContentAlignment"
+                    Value="Stretch" />
+            <Setter Property="VerticalContentAlignment"
+                    Value="Stretch" />
+            <Setter Property="FontFamily"
+                    Value="{ThemeResource ContentControlThemeFontFamily}" />
+            <Setter Property="FontSize"
+                    Value="{ThemeResource ControlContentThemeFontSize}" />
+            <Setter Property="MinWidth"
+                    Value="{StaticResource CheckBoxMinWidth}" />
+            <Setter Property="MinHeight"
+                    Value="{StaticResource CheckBoxHeight}" />
+            <Setter Property="UseSystemFocusVisuals"
+                    Value="{StaticResource UseSystemFocusVisuals}" />
+            <Setter Property="FocusVisualMargin"
+                    Value="{StaticResource CheckBoxFocusVisualMargin}" />
+            <Setter Property="CornerRadius"
+                    Value="{ThemeResource ControlCornerRadius}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid x:Name="RootGrid"
+                              Background="{TemplateBinding Background}"
+                              BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}"
+                              CornerRadius="{TemplateBinding CornerRadius}">
+
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CombinedStates">
+                                    <VisualState x:Name="UncheckedNormal">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundUnchecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundUnchecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushUnchecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeUnchecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillUnchecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundUnchecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="NormalOff" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="UncheckedPointerOver">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundUncheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundUncheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushUncheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeUncheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillUncheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundUncheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="PointerOverOff" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="UncheckedPressed">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundUncheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundUncheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushUncheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeUncheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillUncheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundUncheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="PressedOff" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="UncheckedDisabled">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundUncheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundUncheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushUncheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeUncheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillUncheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundUncheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <!-- DisabledVisual Should be handled by the control, not the animated icon. -->
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="NormalOff" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedNormal">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundChecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundChecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushChecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeChecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillChecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundChecked}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="NormalOn" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundCheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundCheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushCheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeCheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillCheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundCheckedPointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="PointerOverOn" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundCheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundCheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushCheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeCheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillCheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundCheckedPressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="PressedOn" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedDisabled">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundCheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundCheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushCheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeCheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillCheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundCheckedDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <!-- DisabledVisual Should be handled by the control, not the animated icon. -->
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="NormalOn" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="IndeterminateNormal">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundIndeterminate}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundIndeterminate}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushIndeterminate}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeIndeterminate}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillIndeterminate}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DownLevelCheckGlyph"
+                                                                           Storyboard.TargetProperty="Glyph">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{StaticResource CheckBoxIndeterminateGlyph}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundIndeterminate}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="NormalIndeterminate" />
+                                            <Setter Target="CheckGlyph.Margin"
+                                                    Value="0" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="IndeterminatePointerOver">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundIndeterminatePointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundIndeterminatePointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushIndeterminatePointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeIndeterminatePointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillIndeterminatePointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DownLevelCheckGlyph"
+                                                                           Storyboard.TargetProperty="Glyph">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{StaticResource CheckBoxIndeterminateGlyph}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundIndeterminatePointerOver}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="PointerOverIndeterminate" />
+                                            <Setter Target="CheckGlyph.Margin"
+                                                    Value="0" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="IndeterminatePressed">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundIndeterminatePressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundIndeterminatePressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushIndeterminatePressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeIndeterminatePressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillIndeterminatePressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DownLevelCheckGlyph"
+                                                                           Storyboard.TargetProperty="Glyph">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{StaticResource CheckBoxIndeterminateGlyph}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundIndeterminatePressed}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="PressedIndeterminate" />
+                                            <Setter Target="CheckGlyph.Margin"
+                                                    Value="0" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="IndeterminateDisabled">
+
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxForegroundIndeterminateDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBackgroundIndeterminateDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootGrid"
+                                                                           Storyboard.TargetProperty="BorderBrush">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxBorderBrushIndeterminateDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Stroke">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundStrokeIndeterminateDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalRectangle"
+                                                                           Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckBackgroundFillIndeterminateDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DownLevelCheckGlyph"
+                                                                           Storyboard.TargetProperty="Glyph">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{StaticResource CheckBoxIndeterminateGlyph}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CheckGlyph"
+                                                                           Storyboard.TargetProperty="Foreground">
+                                                <DiscreteObjectKeyFrame KeyTime="0"
+                                                                        Value="{ThemeResource CheckBoxCheckGlyphForegroundIndeterminateDisabled}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <!-- DisabledVisual Should be handled by the control, not the animated icon. -->
+                                            <Setter Target="CheckGlyph.(muxc:AnimatedIcon.State)"
+                                                    Value="NormalIndeterminate" />
+                                            <Setter Target="CheckGlyph.Margin"
+                                                    Value="0" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+
+                                </VisualStateGroup>
+
+                            </VisualStateManager.VisualStateGroups>
+
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Grid.Column="1"
+                                  VerticalAlignment="Center"
+                                  Height="{StaticResource CheckBoxSize}"
+                                  Width="{StaticResource CheckBoxSize}">
+                                <Rectangle x:Name="NormalRectangle"
+                                           Fill="{ThemeResource CheckBoxCheckBackgroundFillUnchecked}"
+                                           Stroke="{ThemeResource CheckBoxCheckBackgroundStrokeUnchecked}"
+                                           StrokeThickness="{StaticResource CheckBoxBorderThickness}"
+                                           UseLayoutRounding="False"
+                                           Height="{StaticResource CheckBoxSize}"
+                                           Width="{StaticResource CheckBoxSize}"
+                                           RadiusX="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TopLeftCornerRadiusDoubleValueConverter}}"
+                                           RadiusY="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BottomRightCornerRadiusDoubleValueConverter}}" />
+                                <muxc:AnimatedIcon x:Name="CheckGlyph"
+                                                   Foreground="{ThemeResource CheckBoxCheckGlyphForegroundUnchecked}"
+                                                   Margin="0,1,0,-1">
+                                    <animatedvisuals:AnimatedAcceptVisualSource />
+                                    <muxc:AnimatedIcon.FallbackIconSource>
+                                        <muxc:FontIconSource x:Name="DownLevelCheckGlyph"
+                                                             FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                                             Glyph="{StaticResource CheckBoxCheckedGlyph}"
+                                                             FontSize="{StaticResource CheckBoxGlyphSize}" />
+                                    </muxc:AnimatedIcon.FallbackIconSource>
+                                </muxc:AnimatedIcon>
+
+                            </Grid>
+                            <ContentPresenter x:Name="ContentPresenter"
+                                              Grid.Column="0"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              ContentTransitions="{TemplateBinding ContentTransitions}"
+                                              Content="{TemplateBinding Content}"
+                                              Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              AutomationProperties.AccessibilityView="Raw"
+                                              TextWrapping="Wrap" />
+                        </Grid>
+
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </controls:ModalPopup.Resources>
+
+    <FlyoutBase.AttachedFlyout>
+        <MenuFlyout x:Name="EmojiFlyout"
+                    Closed="EmojiFlyout_Closed">
+            <MenuFlyout.MenuFlyoutPresenterStyle>
+                <Style TargetType="MenuFlyoutPresenter">
+                    <Setter Property="Padding"
+                            Value="0" />
+                </Style>
+            </MenuFlyout.MenuFlyoutPresenterStyle>
+            <controls:MenuFlyoutContent Padding="0">
+                <drawers:EmojiDrawer x:Name="EmojiPanel"
+                                     ItemClick="Emoji_ItemClick"
+                                     Width="300"
+                                     Height="360" />
+            </controls:MenuFlyoutContent>
+        </MenuFlyout>
+    </FlyoutBase.AttachedFlyout>
+
+    <Grid>
+        <ScrollViewer x:Name="ScrollingHost"
+                      VerticalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Auto">
+            <StackPanel Margin="0,0,0,16">
+                <TextBlock Text="{CustomResource Question}"
+                           Style="{StaticResource BaseTextBlockStyle}"
+                           Margin="24,16,24,8" />
+                <Grid Margin="24,0,24,8">
+                    <controls:FormattedTextInputHost x:Name="QuestionText"
+                                                     Tier="Popups"
+                                                     ContentChanged="Question_ContentChanged"
+                                                     CustomEmoji="{x:Bind CustomEmoji}"
+                                                     PlaceholderText="{CustomResource QuestionHint}"
+                                                     FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                     GotFocus="QuestionText_GotFocus"
+                                                     LostFocus="QuestionText_LostFocus"
+                                                     AllowedEntities="CustomEmoji"
+                                                     MaxLength="255" />
+
+                    <messages:CustomEmojiCanvas x:Name="CustomEmoji"
+                                                IsHitTestVisible="False"
+                                                Margin="10,4,-2,-2" />
+
+                    <controls:GlyphButton x:Name="QuestionEmoji"
+                                          Click="Emoji_Click"
+                                          Tag="{x:Bind QuestionText}"
+                                          Glyph="&#xE76E;"
+                                          AutomationProperties.Name="{CustomResource Emoji}"
+                                          IsTabStop="False"
+                                          AllowFocusOnInteraction="False"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Bottom"
+                                          Width="36"
+                                          Height="32" />
+                </Grid>
+
+                <Grid Margin="24,0,24,8">
+                    <controls:FormattedTextInputHost x:Name="DescriptionText"
+                                                     Tier="Popups"
+                                                     CustomEmoji="{x:Bind DescriptionCustomEmoji}"
+                                                     PlaceholderText="{CustomResource QuestionDescriptionHint}"
+                                                     FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                     GotFocus="DescriptionText_GotFocus"
+                                                     LostFocus="DescriptionText_LostFocus"
+                                                     AllowedEntities="CustomEmoji"
+                                                     MaxLength="255"
+                                                     Padding="10,5,64,6" />
+
+                    <messages:CustomEmojiCanvas x:Name="DescriptionCustomEmoji"
+                                                IsHitTestVisible="False"
+                                                Margin="10,4,-2,-2" />
+
+                    <controls:GlyphButton x:Name="DescriptionEmoji"
+                                          Click="Emoji_Click"
+                                          Tag="{x:Bind DescriptionText}"
+                                          Glyph="&#xE76E;"
+                                          AutomationProperties.Name="{CustomResource Emoji}"
+                                          IsTabStop="False"
+                                          AllowFocusOnInteraction="False"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Bottom"
+                                          Visibility="Collapsed"
+                                          Margin="0,0,28,0"
+                                          Width="36"
+                                          Height="32" />
+
+                    <!--  The poll's own media, shown above the question.  -->
+                    <controls:PollMediaButton x:Name="DescriptionMedia"
+                                              Slot="Poll"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Bottom" />
+                </Grid>
+
+                <TextBlock Text="{CustomResource PollOptions}"
+                           Style="{StaticResource BaseTextBlockStyle}"
+                           Margin="24,16,24,0" />
+
+                <ItemsControl x:Name="Presenter"
+                              ItemsSource="{x:Bind Items}"
+                              IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:PollOptionViewModel">
+                            <Grid Margin="24,8,24,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                                          Visibility="{x:Bind IsQuiz, Mode=OneWay}"
+                                          Checked="Option_Checked"
+                                          Unchecked="Option_Unchecked"
+                                          AutomationProperties.Name="{CustomResource AccDescrQuizCorrectAnswer}"
+                                          MinWidth="0" />
+
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:FormattedTextInputHost x:Name="Text"
+                                                                     Tier="Popups"
+                                                                     PlaceholderText="{CustomResource OptionHint}"
+                                                                     FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                                     AllowedEntities="CustomEmoji"
+                                                                     MaxLength="100"
+                                                                     Loaded="Option_Loaded"
+                                                                     PreviewKeyDown="Option_PreviewKeyDown"
+                                                                     ContentChanged="Option_ContentChanged"
+                                                                     GotFocus="Option_GotFocus"
+                                                                     LostFocus="Option_LostFocus"
+                                                                     Padding="10,5,36,6"
+                                                                     Grid.ColumnSpan="3" />
+
+                                    <messages:CustomEmojiCanvas x:Name="CustomEmoji"
+                                                                IsHitTestVisible="False"
+                                                                Margin="10,4,-2,-2"
+                                                                Grid.ColumnSpan="3" />
+
+                                    <controls:GlyphButton Tag="{x:Bind Text}"
+                                                          Click="Emoji_Click"
+                                                          Glyph="&#xE76E;"
+                                                          AutomationProperties.Name="{CustomResource Emoji}"
+                                                          IsTabStop="False"
+                                                          AllowFocusOnInteraction="False"
+                                                          HorizontalAlignment="Right"
+                                                          VerticalAlignment="Bottom"
+                                                          Visibility="Collapsed"
+                                                          Margin="0,0,-8,0"
+                                                          Width="36"
+                                                          Height="32"
+                                                          Grid.Column="1" />
+
+                                    <controls:PollMediaButton Slot="Option"
+                                                              MediaChanged="OptionMedia_MediaChanged"
+                                                              VerticalAlignment="Bottom"
+                                                              Grid.Column="2" />
+                                </Grid>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBox x:Name="AddAnOption"
+                         PlaceholderText="{CustomResource AddAnOption}"
+                         TextChanged="AddAnOption_TextChanged"
+                         Margin="24,8,24,0" />
+
+                <TextBlock x:Name="AddInfo"
+                           Style="{StaticResource InfoCaptionTextBlockStyle}"
+                           Margin="24,8" />
+
+                <!--<controls:HeaderedControl x:Name="Settings"
+                                          Footer="{CustomResource QuizInfo}"
+                                          BorderThickness="0">
+                    <StackPanel>
+                        <CheckBox x:Name="Anonymous"
+                                  Content="{CustomResource EditAdminSendAnonymously}" />
+
+                        <CheckBox x:Name="Multiple"
+                                  Checked="Multiple_Toggled"
+                                  Unchecked="Multiple_Toggled"
+                                  Content="{CustomResource PollMultiple}" />
+
+                        <CheckBox x:Name="Quiz"
+                                  Checked="Quiz_Toggled"
+                                  Unchecked="Quiz_Toggled"
+                                  Content="{CustomResource PollQuiz}" />
+                    </StackPanel>
+                </controls:HeaderedControl>-->
+
+                <StackPanel Margin="24,0">
+                    <CheckBox x:Name="IsAnonymous"
+                              Checked="IsAnonymous_Toggled"
+                              Unchecked="IsAnonymous_Toggled"
+                              IsChecked="True"
+                              Style="{StaticResource FlippedCheckBoxStyle}"
+                              Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <!--<Border Background="#0078D4"
+                                    Margin="0,0,12,0"
+                                    Width="24"
+                                    Height="24"
+                                    CornerRadius="4"
+                                    Grid.RowSpan="2">
+                                <TextBlock Foreground="#FFFFFF"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                           FontSize="20" />
+                            </Border>-->
+
+                            <TextBlock Text="{CustomResource PollV2ShowWhoVoted}"
+                                       VerticalAlignment="Top"
+                                       Margin="0,-2,0,0"
+                                       Grid.Column="1" />
+                            <TextBlock Text="{CustomResource PollV2ShowWhoVotedInfo}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Grid.ColumnSpan="2"
+                                       Grid.Column="1"
+                                       Grid.Row="1" />
+                        </Grid>
+                    </CheckBox>
+
+                    <CheckBox x:Name="AllowsMultipleAnswers"
+                              Checked="Multiple_Toggled"
+                              Unchecked="Multiple_Toggled"
+                              IsChecked="True"
+                              Style="{StaticResource FlippedCheckBoxStyle}"
+                              Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <!--<Border Background="#FFB900"
+                                    Margin="0,0,12,0"
+                                    Width="24"
+                                    Height="24"
+                                    CornerRadius="4"
+                                    Grid.RowSpan="2">
+                                <TextBlock Foreground="#FFFFFF"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                           FontSize="20" />
+                            </Border>-->
+
+                            <TextBlock Text="{CustomResource PollV2AllowMultipleAnswers}"
+                                       VerticalAlignment="Top"
+                                       Margin="0,-2,0,0"
+                                       Grid.Column="1" />
+                            <TextBlock Text="{CustomResource PollV2AllowMultipleAnswersInfo}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Grid.ColumnSpan="2"
+                                       Grid.Column="1"
+                                       Grid.Row="1" />
+                        </Grid>
+                    </CheckBox>
+
+                    <CheckBox x:Name="AllowsAddingOptions"
+                              IsChecked="True"
+                              Style="{StaticResource FlippedCheckBoxStyle}"
+                              Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <!--<Border Background="#00B7C3"
+                                    Margin="0,0,12,0"
+                                    Width="24"
+                                    Height="24"
+                                    CornerRadius="4"
+                                    Grid.RowSpan="2">
+                                <TextBlock Foreground="#FFFFFF"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                           FontSize="20" />
+                            </Border>-->
+
+                            <TextBlock Text="{CustomResource PollV2AllowAddingOptions}"
+                                       VerticalAlignment="Top"
+                                       Margin="0,-2,0,0"
+                                       Grid.Column="1" />
+                            <TextBlock Text="{CustomResource PollV2AllowAddingOptionsInfo}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Grid.ColumnSpan="2"
+                                       Grid.Column="1"
+                                       Grid.Row="1" />
+                        </Grid>
+                    </CheckBox>
+
+                    <CheckBox x:Name="AllowsRevoting"
+                              IsChecked="True"
+                              Style="{StaticResource FlippedCheckBoxStyle}"
+                              Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <!--<Border Background="#c239b3"
+                                    Margin="0,0,12,0"
+                                    Width="24"
+                                    Height="24"
+                                    CornerRadius="4"
+                                    Grid.RowSpan="2">
+                                <TextBlock Foreground="#FFFFFF"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                           FontSize="20" />
+                            </Border>-->
+
+                            <TextBlock Text="{CustomResource PollV2AllowRevoting}"
+                                       VerticalAlignment="Top"
+                                       Margin="0,-2,0,0"
+                                       Grid.Column="1" />
+                            <TextBlock Text="{CustomResource PollV2AllowRevotingInfo}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Grid.ColumnSpan="2"
+                                       Grid.Column="1"
+                                       Grid.Row="1" />
+                        </Grid>
+                    </CheckBox>
+
+                    <CheckBox x:Name="ShuffleOptions"
+                              IsChecked="True"
+                              Style="{StaticResource FlippedCheckBoxStyle}"
+                              Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <!--<Border Background="#F7630C"
+                                    Margin="0,0,12,0"
+                                    Width="24"
+                                    Height="24"
+                                    CornerRadius="4"
+                                    Grid.RowSpan="2">
+                                <TextBlock Foreground="#FFFFFF"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                           FontSize="20" />
+                            </Border>-->
+
+                            <TextBlock Text="{CustomResource PollV2ShuffleOptions}"
+                                       VerticalAlignment="Top"
+                                       Margin="0,-2,0,0"
+                                       Grid.Column="1" />
+                            <TextBlock Text="{CustomResource PollV2ShuffleOptionsInfo}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Grid.ColumnSpan="2"
+                                       Grid.Column="1"
+                                       Grid.Row="1" />
+                        </Grid>
+                    </CheckBox>
+
+                    <CheckBox x:Name="Quiz"
+                              Checked="Quiz_Toggled"
+                              Unchecked="Quiz_Toggled"
+                              Style="{StaticResource FlippedCheckBoxStyle}"
+                              Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <!--<Border Background="#00CC6A"
+                                    Margin="0,0,12,0"
+                                    Width="24"
+                                    Height="24"
+                                    CornerRadius="4"
+                                    Grid.RowSpan="2">
+                                <TextBlock Foreground="#FFFFFF"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                           FontSize="20" />
+                            </Border>-->
+
+                            <TextBlock Text="{CustomResource PollV2SetCorrectAnswer}"
+                                       VerticalAlignment="Top"
+                                       Margin="0,-2,0,0"
+                                       Grid.Column="1" />
+                            <TextBlock Text="{CustomResource PollV2SetCorrectAnswerInfo}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Grid.ColumnSpan="2"
+                                       Grid.Column="1"
+                                       Grid.Row="1" />
+                        </Grid>
+                    </CheckBox>
+
+                    <CheckBox x:Name="MembersOnly"
+                              Style="{StaticResource FlippedCheckBoxStyle}"
+                              Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <!--<Border Background="#0063B1"
+                                    Margin="0,0,12,0"
+                                    Width="24"
+                                    Height="24"
+                                    CornerRadius="4"
+                                    Grid.RowSpan="2">
+                                <TextBlock Foreground="#FFFFFF"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                           FontSize="20" />
+                            </Border>-->
+
+                            <TextBlock Text="{CustomResource PollV2RestrictToSubscribers}"
+                                       VerticalAlignment="Top"
+                                       Margin="0,-2,0,0"
+                                       Grid.Column="1" />
+                            <TextBlock Text="{CustomResource PollV2RestrictToSubscribersInfo}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Grid.ColumnSpan="2"
+                                       Grid.Column="1"
+                                       Grid.Row="1" />
+                        </Grid>
+                    </CheckBox>
+
+                    <StackPanel>
+                        <CheckBox x:Name="CountriesOnly"
+                                  Checked="CountriesOnly_Toggled"
+                                  Unchecked="CountriesOnly_Toggled"
+                                  Style="{StaticResource FlippedCheckBoxStyle}"
+                                  Margin="0,12,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition />
+                                </Grid.RowDefinitions>
+                                <!--<Border Background="#0078D4"
+                                        Margin="0,0,12,0"
+                                        Width="24"
+                                        Height="24"
+                                        CornerRadius="4"
+                                        Grid.RowSpan="2">
+                                    <TextBlock Foreground="#FFFFFF"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                               FontSize="20" />
+                                </Border>-->
+
+                                <TextBlock Text="{CustomResource PollV2LimitByCountry}"
+                                           VerticalAlignment="Top"
+                                           Margin="0,-2,0,0"
+                                           Grid.Column="1" />
+                                <TextBlock Text="{CustomResource PollV2LimitByCountryInfo}"
+                                           Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                           Grid.ColumnSpan="2"
+                                           Grid.Column="1"
+                                           Grid.Row="1" />
+                            </Grid>
+                        </CheckBox>
+
+                        <controls:SettingsButton x:Name="CountryCodes"
+                                                 Click="CountryCodes_Click"
+                                                 Content="{CustomResource PollV2AllowedCountries}"
+                                                 Badge="{CustomResource SearchCountriesSelect}"
+                                                 Visibility="Collapsed"
+                                                 Margin="-16,0" />
+                    </StackPanel>
+
+                    <StackPanel>
+                        <CheckBox x:Name="LimitDuration"
+                                  Checked="LimitDuration_Toggled"
+                                  Unchecked="LimitDuration_Toggled"
+                                  Style="{StaticResource FlippedCheckBoxStyle}"
+                                  Margin="0,12,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition />
+                                </Grid.RowDefinitions>
+                                <!--<Border Background="#E81123"
+                                        Margin="0,0,12,0"
+                                        Width="24"
+                                        Height="24"
+                                        CornerRadius="4"
+                                        Grid.RowSpan="2">
+                                    <TextBlock Foreground="#FFFFFF"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                               FontSize="20" />
+                                </Border>-->
+
+                                <TextBlock Text="{CustomResource PollV2LimitDuration}"
+                                           VerticalAlignment="Top"
+                                           Margin="0,-2,0,0"
+                                           Grid.Column="1" />
+                                <TextBlock Text="{CustomResource PollV2LimitDurationInfo}"
+                                           Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                           Grid.ColumnSpan="2"
+                                           Grid.Column="1"
+                                           Grid.Row="1" />
+                            </Grid>
+                        </CheckBox>
+
+                        <controls:SettingsButton x:Name="Duration"
+                                                 Click="Duration_Click"
+                                                 Content="{CustomResource PollV2PollDuration}"
+                                                 Visibility="Collapsed"
+                                                 Margin="-16,0" />
+
+                        <CheckBox x:Name="HideResults"
+                                  Content="{CustomResource PollV2HideResults}"
+                                  Style="{StaticResource FlippedCheckBoxStyle}"
+                                  VerticalContentAlignment="Center"
+                                  Visibility="Collapsed" />
+                    </StackPanel>
+
+                </StackPanel>
+
+                <controls:HeaderedControl x:Name="QuizSettings"
+                                          Header="{CustomResource AddAnExplanation}"
+                                          Footer="{CustomResource AddAnExplanationInfo}"
+                                          BorderThickness="0"
+                                          Visibility="Collapsed"
+                                          Margin="0,8,0,0">
+                    <Grid>
+                        <controls:FormattedTextInputHost x:Name="QuizExplanation"
+                                                         Tier="Popups"
+                                                         CustomEmoji="{x:Bind ExplanationCustomEmoji}"
+                                                         PlaceholderText="{CustomResource AddAnExplanation}"
+                                                         FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                         GotFocus="QuizExplanation_GotFocus"
+                                                         LostFocus="QuizExplanation_LostFocus"
+                                                         Padding="10,5,64,6" />
+
+                        <messages:CustomEmojiCanvas x:Name="ExplanationCustomEmoji"
+                                                    IsHitTestVisible="False"
+                                                    Margin="10,4,-2,-2" />
+
+                        <controls:GlyphButton x:Name="ExplanationEmoji"
+                                              Click="Emoji_Click"
+                                              Tag="{x:Bind QuizExplanation}"
+                                              Glyph="&#xE76E;"
+                                              AutomationProperties.Name="{CustomResource Emoji}"
+                                              IsTabStop="False"
+                                              AllowFocusOnInteraction="False"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Bottom"
+                                              Visibility="Collapsed"
+                                              Margin="0,0,28,0"
+                                              Width="36"
+                                              Height="32" />
+
+                        <controls:PollMediaButton x:Name="ExplanationMedia"
+                                                  Slot="Explanation"
+                                                  HorizontalAlignment="Right"
+                                                  VerticalAlignment="Bottom" />
+                    </Grid>
+                </controls:HeaderedControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <controls:ScrollViewerScrim Background="{ThemeResource ContentDialogTopOverlaySolid}"
+                                    ScrollingHost="{x:Bind ScrollingHost}"
+                                    BottomInset="0" />
+    </Grid>
+</controls:ModalPopup>

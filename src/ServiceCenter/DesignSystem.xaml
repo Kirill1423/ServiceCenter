@@ -1,0 +1,251 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Geometry x:Key="SearchGlyph">M16.1017 17.1624C14.717 18.3101 12.9391 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11C19 12.9391 18.3101 14.717 17.1624 16.1018L21.7803 20.7197C22.0732 21.0126 22.0732 21.4874 21.7803 21.7803C21.4874 22.0732 21.0125 22.0732 20.7196 21.7803L16.1017 17.1624ZM17.5 11C17.5 7.41015 14.5899 4.5 11 4.5C7.41015 4.5 4.5 7.41015 4.5 11C4.5 14.5899 7.41015 17.5 11 17.5C14.5899 17.5 17.5 14.5899 17.5 11Z</Geometry>
+  <SolidColorBrush x:Key="AppBackground" Color="#0F141D"/>
+  <SolidColorBrush x:Key="AppSurface" Color="#18202C"/>
+  <SolidColorBrush x:Key="AppInput" Color="#111923"/>
+  <SolidColorBrush x:Key="AppText" Color="#EBF2F9"/>
+  <SolidColorBrush x:Key="AppMuted" Color="#9BAEC2"/>
+  <SolidColorBrush x:Key="AppAccent" Color="#20D6CE"/>
+  <SolidColorBrush x:Key="AppBorder" Color="#334456"/>
+  <Style x:Key="PreparationMarker" TargetType="Ellipse">
+    <Setter Property="Width" Value="8"/><Setter Property="Height" Value="8"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Margin" Value="3,0,8,0"/>
+    <Setter Property="Fill" Value="{Binding Preparation.Fill}"/>
+    <Setter Property="ToolTip" Value="{Binding Preparation.Description}"/>
+    <Setter Property="AutomationProperties.Name" Value="{Binding Preparation.Description}"/>
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Preparation}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+    </Style.Triggers>
+  </Style>
+  <DataTemplate x:Key="MaterialRow">
+    <Grid Margin="4,1" MinHeight="23" ToolTip="{Binding Hint}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="26"/><ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock FontFamily="Segoe MDL2 Assets" Text="{Binding Glyph}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource AppAccent}"/>
+      <TextBlock Grid.Column="1" Text="{Binding Display}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="2" x:Name="Star" Text="★" Foreground="#F9C65D" Margin="6,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+      <TextBlock Grid.Column="3" Text="{Binding Format}" FontSize="12" Margin="8,0,5,0" VerticalAlignment="Center" Foreground="{DynamicResource AppMuted}"/>
+      <Ellipse Grid.Column="4" Style="{StaticResource PreparationMarker}"/>
+      <TextBlock Grid.Column="4" x:Name="Lost" Text="!" FontWeight="Bold" Margin="4,0,5,0" Foreground="#FF7676" VerticalAlignment="Center" Visibility="Collapsed"/>
+    </Grid>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding Pinned}" Value="True"><Setter TargetName="Star" Property="Visibility" Value="Visible"/></DataTrigger>
+      <DataTrigger Binding="{Binding Missing}" Value="True"><Setter TargetName="Lost" Property="Visibility" Value="Visible"/></DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+  <DataTemplate x:Key="SongSearchRow">
+    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppBorder}">
+      <DockPanel Margin="10,0" VerticalAlignment="Center">
+        <TextBlock x:Name="SourceIcon" FontFamily="Segoe MDL2 Assets" Text="&#xE7F4;" FontSize="16" Width="26"
+                   VerticalAlignment="Center" Foreground="{DynamicResource AppMuted}" ToolTip="ПК"/>
+        <Ellipse Style="{StaticResource PreparationMarker}" DockPanel.Dock="Right"/>
+        <TextBlock Text="{Binding Display}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                   ToolTip="{Binding Display}" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding IsTelegramResult}" Value="True">
+        <Setter TargetName="SourceIcon" Property="Text" Value="&#xE724;"/>
+        <Setter TargetName="SourceIcon" Property="Foreground" Value="{DynamicResource AppAccent}"/>
+        <Setter TargetName="SourceIcon" Property="ToolTip" Value="Telegram"/>
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+  <Style TargetType="Window"><Setter Property="Background" Value="{StaticResource AppBackground}"/><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="FontFamily" Value="Segoe UI Variable, Segoe UI"/></Style>
+  <Style x:Key="SettingsHeading" TargetType="TextBlock"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="Margin" Value="0,0,0,6"/></Style>
+  <Style x:Key="SectionHeading" TargetType="TextBlock"><Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="Margin" Value="0,0,0,12"/></Style>
+  <Style x:Key="SettingsCard" TargetType="Border"><Setter Property="Background" Value="#1D2836"/><Setter Property="BorderBrush" Value="#2B3B4C"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="16"/><Setter Property="Margin" Value="0,0,0,12"/></Style>
+  <Style TargetType="Button">
+    <Setter Property="Background" Value="{StaticResource AppInput}"/><Setter Property="Foreground" Value="{StaticResource AppText}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource AppBorder}"/><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="3"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+      <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="#263747"/><Setter TargetName="Chrome" Property="BorderBrush" Value="#5B858F"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AppAccent}"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="Background" Value="#245760"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Chrome" Property="Opacity" Value="0.4"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="#20D6CE"/><Setter Property="Foreground" Value="#062829"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="BorderBrush" Value="#20D6CE"/><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource AppText}"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter Property="Foreground" Value="{StaticResource AppText}"/></Trigger></Style.Triggers></Style>
+  <Style TargetType="TextBox">
+    <Setter Property="Background" Value="{StaticResource AppInput}"/><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="CaretBrush" Value="{StaticResource AppAccent}"/>
+    <Setter Property="SelectionBrush" Value="#286974"/><Setter Property="BorderBrush" Value="{StaticResource AppBorder}"/><Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="3"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6"><ScrollViewer x:Name="PART_ContentHost" Margin="0"/></Border><ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="#5B858F"/></Trigger>
+      <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AppAccent}"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Chrome" Property="Opacity" Value="0.4"/></Trigger>
+    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="SearchInput" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Setter Property="MinHeight" Value="34"/><Setter Property="Padding" Value="0,6,0,6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{StaticResource AppBorder}" BorderThickness="1" CornerRadius="6"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition/></Grid.ColumnDefinitions><Path Data="{StaticResource SearchGlyph}" Fill="{StaticResource AppMuted}" Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/><ScrollViewer x:Name="PART_ContentHost" Grid.Column="1" Margin="0,0,10,0"/></Grid></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AppAccent}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  <Style TargetType="PasswordBox"><Setter Property="Background" Value="{StaticResource AppInput}"/><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="CaretBrush" Value="{StaticResource AppAccent}"/><Setter Property="Padding" Value="10,8"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="PasswordBox"><Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{StaticResource AppBorder}" BorderThickness="1" CornerRadius="6"><ScrollViewer x:Name="PART_ContentHost" Margin="0"/></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AppAccent}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  <Style TargetType="ListBox"><Setter Property="Background" Value="{StaticResource AppInput}"/><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="4"/></Style>
+  <Style TargetType="ListBoxItem"><Setter Property="Padding" Value="8,7"/><Setter Property="Margin" Value="0,1"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Chrome" Padding="{TemplateBinding Padding}" CornerRadius="5" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"><ContentPresenter/></Border><ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="#233543"/></Trigger>
+      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Chrome" Property="Background" Value="#1E4A50"/><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AppAccent}"/></Trigger>
+      <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AppAccent}"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBoxItem"><Setter Property="Padding" Value="10,8"/><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="Background" Value="{StaticResource AppInput}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Chrome" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" CornerRadius="4"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Chrome" Property="Background" Value="#263747"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Chrome" Property="Background" Value="#1E4A50"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  <Style TargetType="ComboBox"><Setter Property="Background" Value="{StaticResource AppInput}"/><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="3"/><Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid>
+      <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" ClickMode="Press"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border x:Name="Chrome" Background="{StaticResource AppInput}" BorderBrush="{StaticResource AppBorder}" BorderThickness="1" CornerRadius="6"><Path Data="M 0 0 L 4 4 L 8 0" Stroke="{StaticResource AppMuted}" StrokeThickness="1.5" Width="8" Height="4" HorizontalAlignment="Right" Margin="0,0,12,0"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AppAccent}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template></ToggleButton>
+      <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="10,8,32,8" VerticalAlignment="Center"/>
+      <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False"><Border Background="{StaticResource AppInput}" BorderBrush="{StaticResource AppBorder}" BorderThickness="1" CornerRadius="6" Padding="4" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"><ScrollViewer><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer></Border></Popup>
+    </Grid><ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="Margin" Value="3,6"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions><Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1" BorderBrush="{StaticResource AppBorder}" Background="{StaticResource AppInput}" VerticalAlignment="Center"><Path x:Name="Tick" Data="M 3 8 L 7 12 L 14 4" Stroke="#062829" StrokeThickness="2" Visibility="Hidden"/></Border><ContentPresenter Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/></Grid><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="{StaticResource AppAccent}"/><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AppAccent}"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AppAccent}"/><Setter TargetName="Box" Property="BorderThickness" Value="2"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key="TitleCommand" TargetType="Button">
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{StaticResource AppText}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="5"
+                  Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#304252"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Background" Value="#22333E"/></Trigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="Tag" Value="WindowClose"/><Condition Property="IsMouseOver" Value="True"/>
+              </MultiTrigger.Conditions>
+              <Setter TargetName="Face" Property="Background" Value="#C42B1C"/><Setter Property="Foreground" Value="White"/>
+            </MultiTrigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="Tag" Value="WindowClose"/><Condition Property="IsPressed" Value="True"/>
+              </MultiTrigger.Conditions>
+              <Setter TargetName="Face" Property="Background" Value="#A02218"/>
+            </MultiTrigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="ActiveTitleCommand" TargetType="Button" BasedOn="{StaticResource TitleCommand}">
+    <Setter Property="Foreground" Value="{StaticResource AppAccent}"/>
+    <Setter Property="Background" Value="#153F47"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style x:Key="WindowCaptionButton" TargetType="Button" BasedOn="{StaticResource TitleCommand}">
+    <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+    <Setter Property="FontSize" Value="10"/>
+    <Setter Property="Width" Value="36"/><Setter Property="Height" Value="28"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
+
+  <Style TargetType="ContextMenu">
+    <Setter Property="Background" Value="{StaticResource AppSurface}"/>
+    <Setter Property="Foreground" Value="{StaticResource AppText}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource AppBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="4"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ContextMenu">
+          <Border x:Name="MenuFrame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="8">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" CanContentScroll="True" Focusable="False">
+              <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+            </ScrollViewer>
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style TargetType="MenuItem">
+    <Setter Property="Foreground" Value="{StaticResource AppText}"/>
+    <Setter Property="Padding" Value="10,6"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="MenuItem">
+          <Grid>
+            <Border x:Name="Chrome" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="5">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ContentPresenter x:Name="IconSlot" ContentSource="Icon" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <Grid x:Name="CheckSlot" Width="20" Visibility="Collapsed">
+                  <Path x:Name="Tick" Data="M 1 7 L 5 11 L 13 2" Stroke="{StaticResource AppAccent}" StrokeThickness="2"
+                        VerticalAlignment="Center" Visibility="Collapsed"/>
+                </Grid>
+                <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                <TextBlock x:Name="Gesture" Grid.Column="2" Text="{TemplateBinding InputGestureText}" VerticalAlignment="Center"
+                           Foreground="{StaticResource AppMuted}" Margin="18,0,0,0"/>
+                <Path x:Name="Arrow" Grid.Column="3" Data="M 0 0 L 4 4 L 0 8" Stroke="{StaticResource AppMuted}" StrokeThickness="1.5"
+                      Visibility="Collapsed" Margin="14,0,0,0" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <Popup x:Name="PART_Popup" Placement="Right" IsOpen="{TemplateBinding IsSubmenuOpen}" AllowsTransparency="True" Focusable="False">
+              <Border Padding="4" Background="{StaticResource AppSurface}" BorderBrush="{StaticResource AppBorder}" BorderThickness="1" CornerRadius="8">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
+                  <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Icon" Value="{x:Null}"><Setter TargetName="IconSlot" Property="Visibility" Value="Collapsed"/></Trigger>
+            <Trigger Property="InputGestureText" Value=""><Setter TargetName="Gesture" Property="Visibility" Value="Collapsed"/></Trigger>
+            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Chrome" Property="Background" Value="#234A54"/></Trigger>
+            <Trigger Property="HasItems" Value="True"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/></Trigger>
+            <Trigger Property="IsCheckable" Value="True"><Setter TargetName="CheckSlot" Property="Visibility" Value="Visible"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="IconSlot" Property="Visibility" Value="Collapsed"/>
+              <Setter TargetName="CheckSlot" Property="Visibility" Value="Visible"/>
+              <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+    <Setter Property="Template">
+      <Setter.Value><ControlTemplate TargetType="Separator"><Border Height="1" Margin="8,4" Background="{StaticResource AppBorder}"/></ControlTemplate></Setter.Value>
+    </Setter>
+  </Style>
+  <Style TargetType="Separator" BasedOn="{StaticResource {x:Static MenuItem.SeparatorStyleKey}}"/>
+  <Style TargetType="ToolTip"><Setter Property="Background" Value="{StaticResource AppSurface}"/><Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="BorderBrush" Value="{StaticResource AppBorder}"/><Setter Property="Padding" Value="9,6"/></Style>
+  <Style x:Key="ExpanderHeaderToggle" TargetType="ToggleButton">
+    <Setter Property="Foreground" Value="{StaticResource AppText}"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+      <Border x:Name="Chrome" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4" Padding="3">
+        <DockPanel><Path x:Name="Chevron" Data="M 2 1 L 6 5 L 2 9" Width="8" Height="10" Stroke="{StaticResource AppMuted}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" Margin="0,0,8,0"/>
+          <ContentPresenter ContentSource="Content" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+        </DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chevron" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="#1D3040"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AppAccent}"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="Expander"><Setter Property="Foreground" Value="{StaticResource AppText}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander"><StackPanel>
+      <ToggleButton x:Name="HeaderSite" Style="{StaticResource ExpanderHeaderToggle}" Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" HorizontalContentAlignment="Stretch" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}"/>
+      <ContentPresenter x:Name="Body" ContentSource="Content" Visibility="Collapsed" Margin="0,5,0,0" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+    </StackPanel><ControlTemplate.Triggers><Trigger Property="IsExpanded" Value="True"><Setter TargetName="Body" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+</ResourceDictionary>

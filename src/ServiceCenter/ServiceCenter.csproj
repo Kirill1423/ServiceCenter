@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows10.0.19041.0</TargetFramework><SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ServiceCenter</AssemblyName><Version>0.30.1</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/Brand/ServiceCenter.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup><PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" /><PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" /></ItemGroup>
+  <ItemGroup><PackageReference Include="NAudio" Version="2.2.1" /><PackageReference Include="NVorbis" Version="0.10.5" /></ItemGroup>
+  <ItemGroup><PackageReference Include="tdlib.native.win-x64" Version="1.8.71" /><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Assets/blank.pptx" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Notes/LegacyNotes.py" LogicalName="ServiceCenter.Notes.LegacyNotes.py" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Bible/BookAliases.tsv" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Assets/bible-transparent.png" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Telegram/lottie_light.min.js" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Assets/Icons/*.svg" /><Content Include="Assets/Icons/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><Resource Include="Assets/Brand/*.png" /><Content Include="Assets/Brand/*.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../ServiceCenter.Speech/ServiceCenter.Speech.csproj" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update20Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update21Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update22Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update23Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update24Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update25Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update26Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update27Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update28Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update29Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update30Checks" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Update301Checks" /></ItemGroup>
+</Project>

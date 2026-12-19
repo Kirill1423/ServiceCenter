@@ -1,0 +1,87 @@
+//
+// Copyright (c) Fela Ameghino 2015-2026
+//
+// Distributed under the GNU General Public License v3.0. (See accompanying
+// file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+//
+
+using Telegram.Common;
+using Telegram.Controls;
+using Telegram.Services;
+using Telegram.Td.Api;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
+
+namespace Telegram.Views.Settings.LoginEmail
+{
+    public sealed partial class SettingsLoginEmailAddressPopup : ModalPopup
+    {
+        private readonly IClientService _clientService;
+
+        public SettingsLoginEmailAddressPopup(IClientService clientService, bool canBeCancelled = true)
+        {
+            InitializeComponent();
+
+            _clientService = clientService;
+
+            PrimaryButtonText = Strings.Continue;
+
+            if (canBeCancelled)
+            {
+                SecondaryButtonText = Strings.Cancel;
+            }
+            else
+            {
+                IsLightDismissEnabled = false;
+            }
+        }
+
+        public EmailAddressAuthenticationCodeInfo CodeInfo { get; private set; }
+
+        private async void OnPrimaryButtonClick(ModalPopup sender, ModalPopupButtonClickEventArgs args)
+        {
+            var address = PrimaryInput.Text;
+
+            if (string.IsNullOrEmpty(address) || !address.IsValidEmailAddress())
+            {
+                VisualUtilities.ShakeView(PrimaryInput);
+                args.Cancel = true;
+
+                return;
+            }
+
+            var deferral = args.GetDeferral();
+
+            var response = await _clientService.SendAsync(new SetLoginEmailAddress(address));
+            if (response is EmailAddressAuthenticationCodeInfo codeInfo)
+            {
+                CodeInfo = codeInfo;
+            }
+            else if (response is Error error)
+            {
+                VisualUtilities.ShakeView(PrimaryInput);
+                args.Cancel = true;
+
+                if (error.MessageEquals(ErrorType.EMAIL_INVALID))
+                {
+                    await MessagePopup.ShowNestedAsync(XamlRoot, Strings.EmailAddressInvalid, Strings.RestorePasswordNoEmailTitle, Strings.OK);
+                }
+                else if (error.MessageEquals(ErrorType.EMAIL_NOT_ALLOWED))
+                {
+                    await MessagePopup.ShowNestedAsync(XamlRoot, Strings.EmailNotAllowed, Strings.RestorePasswordNoEmailTitle, Strings.OK);
+                }
+            }
+
+            deferral.Complete();
+        }
+
+        private void PrimaryInput_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter)
+            {
+                Hide(ModalPopupResult.Primary);
+                e.Handled = true;
+            }
+        }
+    }
+}

@@ -1,0 +1,445 @@
+//
+// Copyright (c) Fela Ameghino 2015-2026
+//
+// Distributed under the GNU General Public License v3.0. (See accompanying
+// file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+//
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Telegram.Common;
+using Telegram.Controls;
+using Telegram.Entities;
+using Telegram.Services;
+using Telegram.Services.Factories;
+using Telegram.Td.Api;
+using Telegram.Views.Popups;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.Storage.Streams;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+
+namespace Telegram.ViewModels
+{
+    public partial class DialogViewModel
+    {
+        public override void ViewSticker(Sticker sticker)
+        {
+            Delegate?.HideStickers();
+
+            OpenSticker(sticker);
+        }
+
+        protected override void HideStickers()
+        {
+            Delegate?.HideStickers();
+        }
+
+        protected override void SetFormattedText(FormattedText text)
+        {
+            TextField?.SetText(text);
+        }
+
+        protected override bool CanSchedule => Type is DialogType.History or DialogType.Thread;
+
+        /// <summary>
+        /// Asks the user to pick a scheduling state, if the send calls for one. Returns false when
+        /// they dismissed the picker without choosing.
+        /// </summary>
+        private async Task<(bool Confirmed, MessageSchedulingState State)> PickSchedulingStateAsync(SchedulingState schedule)
+        {
+            var chat = _chat;
+            if (chat == null)
+            {
+                return (false, null);
+            }
+
+            if (schedule == SchedulingState.Schedule || (Type == DialogType.ScheduledMessages && schedule == SchedulingState.Auto))
+            {
+                var user = ClientService.GetUser(chat);
+                var popup = new ScheduleMessagePopup(ClientService, NavigationService, user, ClientService.IsSavedMessages(chat));
+
+                await ShowPopupAsync(popup);
+
+                return (popup.SchedulingState != null, popup.SchedulingState);
+            }
+            else if (schedule == SchedulingState.WhenOnline)
+            {
+                return (true, new MessageSchedulingStateSendWhenOnline());
+            }
+
+            return (true, null);
+        }
+
+        protected override async Task<SendPlan> PrepareSendAsync(ComposerSnapshot composer, int messageCount, SchedulingState schedule, bool? silent, bool reorder, long effectId)
+        {
+            var chat = _chat;
+            var header = (composer as DialogComposerSnapshot)?.Header;
+
+            // An edit is neither charged nor scheduled, and it consumes the composer through its own
+            // path — so there is nothing to ask about here, and nothing to clear.
+            if (chat == null || header?.Editing != null)
+            {
+                return new SendPlan
+                {
+                    ReplyTo = composer?.ReplyTo,
+                    LinkPreview = composer?.LinkPreview,
+                    SuggestedPostInfo = header?.SuggestedPostInfo
+                };
+            }
+
+            var paidMessageStarCount = PaidMessageHelper.OutgoingStarCount(ClientService, chat);
+
+            // Every message the send is carrying to forward is one more the user pays for. Only the
+            // composer's own send carries any: for every other one this is zero.
+            messageCount += composer?.Forwarding?.Messages.Count ?? 0;
+
+            if (!await PaidMessageHelper.ConfirmAsync(NavigationService, Settings, chat, messageCount, paidMessageStarCount))
+            {
+                return null;
+            }
+
+            var (confirmed, schedulingState) = await PickSchedulingStateAsync(schedule);
+            if (!confirmed)
+            {
+                return null;
+            }
+
+            // The forward outlives every send but the one that carries it.
+            ClearComposer(header, schedulingState != null, keepForwarding: composer?.Forwarding == null);
+
+            return new SendPlan
+            {
+                ReplyTo = composer?.ReplyTo,
+                LinkPreview = composer?.LinkPreview,
+                SuggestedPostInfo = header?.SuggestedPostInfo,
+                Forwarding = composer?.Forwarding,
+                SchedulingState = schedulingState,
+                DisableNotification = silent ?? false,
+                UpdateOrderOfInstalledStickerSets = AppSettings.Stickers.DynamicPackOrder && reorder,
+                // Per message: ToOptions multiplies it back up by whatever a given request carries.
+                PaidMessageStarCount = paidMessageStarCount,
+                EffectId = effectId
+            };
+        }
+
+        protected override void ContinueSendMessage(MessageSendOptions options)
+        {
+            if (Chat is not Chat chat)
+            {
+                return;
+            }
+
+            if (options?.SchedulingState != null && Type != DialogType.ScheduledMessages)
+            {
+                NavigationService.NavigateToChat(chat, scheduled: true);
+            }
+        }
+
+        public async Task HandlePackageAsync(DataPackageView package)
+        {
+            try
+            {
+                if (false && package.AvailableFormats.Contains("application/x-tl-message"))
+                {
+                    var data = await package.GetDataAsync("application/x-tl-message") as IRandomAccessStream;
+                    var reader = new DataReader(data.GetInputStreamAt(0));
+                    var length = await reader.LoadAsync((uint)data.Size);
+
+                    var chatId = reader.ReadInt64();
+                    var messageId = reader.ReadInt64();
+
+                    if (chatId == _chat?.Id)
+                    {
+                        return;
+                    }
+
+                    // TODO: this is a forward
+                }
+
+                if (package.Contains(StandardDataFormats.Bitmap))
+                {
+                    var photo = await StorageMedia.CreateFromBitmapAsync(package);
+                    if (photo != null)
+                    {
+                        var header = _composerHeader;
+                        if (header?.Editing != null)
+                        {
+                            await EditMediaAsync(photo, true);
+                        }
+                        else
+                        {
+                            var captionElements = new List<string>();
+
+                            if (package.Contains(StandardDataFormats.Text))
+                            {
+                                var text = await package.GetTextAsync();
+                                captionElements.Add(text);
+                            }
+
+                            FormattedText caption = null;
+                            if (captionElements.Count > 0)
+                            {
+                                var resultCaption = string.Join(Environment.NewLine, captionElements);
+                                caption = resultCaption.AsFormattedText();
+                            }
+
+                            SendFileExecute(new[] { photo }, caption);
+                        }
+                    }
+                }
+                else if (package.Contains(StandardDataFormats.StorageItems))
+                {
+                    var files = await StorageMedia.GetFilesAsync(package);
+
+                    var header = _composerHeader;
+                    if (header?.Editing != null && files.Count > 0)
+                    {
+                        await EditMediaAsync(files[0], header.Editing.Message?.Content is not MessageDocument and not MessageAudio);
+                    }
+                    else
+                    {
+                        SendFileExecute(files);
+                    }
+                }
+                else if (package.Contains(StandardDataFormats.WebLink))
+                {
+                    var field = TextField;
+                    if (field == null)
+                    {
+                        return;
+                    }
+
+                    var link = await package.GetWebLinkAsync();
+                    field.InsertText(link.AbsoluteUri);
+                }
+                //else if (e.DataView.Contains(StandardDataFormats.WebLink))
+                //{
+                //    // TODO: Invoke getting a preview of the weblink above the Textbox
+                //    var link = await e.DataView.GetWebLinkAsync();
+                //    if (TextField.Text == "")
+                //    {
+                //        TextField.Text = link.AbsolutePath;
+                //    }
+                //    else
+                //    {
+                //        TextField.Text = (TextField.Text + " " + link.AbsolutePath);
+                //    }
+                //
+                //    gridLoading.Visibility = Visibility.Collapsed;
+                //
+                //}
+                else if (package.Contains(StandardDataFormats.Text))
+                {
+                    var field = TextField;
+                    if (field == null)
+                    {
+                        return;
+                    }
+
+                    var text = await package.GetTextAsync();
+
+                    if (package.Contains(StandardDataFormats.WebLink))
+                    {
+                        var link = await package.GetWebLinkAsync();
+                        text += Environment.NewLine + link.AbsoluteUri;
+                    }
+
+                    field.InsertText(text);
+                }
+            }
+            catch { }
+        }
+
+
+
+        public async void EditDocument()
+        {
+            var header = _composerHeader;
+            if (header?.Editing == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.ViewMode = PickerViewMode.Thumbnail;
+                picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
+                picker.FileTypeFilter.Add("*");
+
+                var file = await picker.PickSingleFileAsync(XamlRoot);
+                if (file == null)
+                {
+                    return;
+                }
+
+                await EditMediaAsync(file, false);
+            }
+            catch { }
+        }
+
+        public async void EditMedia()
+        {
+            var header = _composerHeader;
+            if (header?.Editing == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.ViewMode = PickerViewMode.Thumbnail;
+                picker.SuggestedStartLocation = PickerLocationId.PicturesLibrary;
+                picker.FileTypeFilter.AddRange(Constants.MediaTypes);
+
+                var file = await picker.PickSingleFileAsync(XamlRoot);
+                if (file == null)
+                {
+                    return;
+                }
+
+                await EditMediaAsync(file, true);
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Opens a message's media in the send popup with the editor up, to go out as a reply to it.
+        /// </summary>
+        public async void EditAndReply(Message message)
+        {
+            if (message.ChatId != _chat?.Id)
+            {
+                return;
+            }
+
+            var storage = await CreateRemoteMediaAsync(message.GetFile(), message.Content is MessageAnimation);
+
+            // The view model is pointed at whichever chat is open, which may have changed meanwhile.
+            if (storage == null || message.ChatId != _chat?.Id)
+            {
+                return;
+            }
+
+            // Not the composer's: its reply and draft are left for the user to send on their own.
+            var composer = new ComposerSnapshot
+            {
+                ReplyTo = new InputMessageReplyToMessage(message.Id, null, 0, string.Empty)
+            };
+
+            SendFilesAsync(StorageMediaSource.FromMedia(new[] { storage }), string.Empty.AsFormattedText(), true, composer, true);
+        }
+
+        public async void EditCurrent()
+        {
+            var header = _composerHeader;
+            if (header?.Editing == null)
+            {
+                return;
+            }
+
+            var file = header.Editing.Message.GetFile();
+            if (file == null || !file.Local.IsDownloadingCompleted)
+            {
+                return;
+            }
+
+            var cached = await ClientService.GetFileAsync(file);
+            if (cached == null)
+            {
+                return;
+            }
+
+            await EditMediaAsync(cached, true);
+        }
+
+        public async Task EditMediaAsync(FileItem file, bool mediaSelected)
+        {
+            var storage = await StorageMedia.CreateAsync(file);
+            if (storage != null)
+            {
+                await EditMediaAsync(storage, mediaSelected);
+            }
+        }
+
+        public async Task EditMediaAsync(StorageMedia storage, bool mediaSelected)
+        {
+            var chat = _chat;
+            if (chat == null)
+            {
+                return;
+            }
+
+            var composer = PeekComposer();
+            var header = (composer as DialogComposerSnapshot)?.Header;
+
+            if (header?.Editing == null)
+            {
+                return;
+            }
+
+            var formattedText = GetFormattedText(true, false);
+
+            var permissions = ClientService.GetPermissions(chat, out _);
+
+            // Editing replaces a single message, so the item is always already typed and there is
+            // nothing to guard: the permission check happened when it was first sent.
+            var items = new[] { storage };
+            var popup = new SendFilesPopup(this, StorageMediaSource.FromMedia(items), null, mediaSelected, permissions, false, false, false, true);
+            popup.ShowCaptionAboveMedia = header.Editing.Message.ShowCaptionAboveMedia();
+            popup.Caption = formattedText;
+
+            var confirm = await popup.OpenAsync(XamlRoot);
+
+            TextField?.FocusInput(FocusState.Programmatic);
+
+            if (confirm != ModalPopupResult.Primary)
+            {
+                TextField?.SetText(formattedText);
+                return;
+            }
+
+            storage = popup.Items[0];
+
+            var captionAboveMedia = popup.ShowCaptionAboveMedia;
+            var hasSpoiler = popup.SendWithSpoiler && !popup.IsFilesSelected;
+            var highQuality = popup.SendHighQuality && !popup.IsFilesSelected;
+
+            Task<Object> request = null;
+            if (storage is StoragePhoto photo && !popup.IsFilesSelected)
+            {
+                request = MessageFactory.CreatePhotoAsync(photo, popup.Caption, highQuality, captionAboveMedia, hasSpoiler, storage.Ttl, 0, grouped: header.Editing.Message.MediaAlbumId != 0);
+            }
+            else if (storage is StorageVideo video && !popup.IsFilesSelected)
+            {
+                request = MessageFactory.CreateVideoAsync(video, popup.Caption, video.IsMuted, captionAboveMedia, hasSpoiler, storage.Ttl, 0);
+            }
+            else
+            {
+                request = MessageFactory.CreateDocumentAsync(storage, popup.Caption, false);
+            }
+
+            if (request == null)
+            {
+                return;
+            }
+
+            var factory = await request;
+            if (factory is InputMessageContent input)
+            {
+                if (header.Editing != null)
+                {
+                    header.Editing = new MessageComposerEditing(header.Editing.Message, input);
+                }
+
+                await TryEditMessageAsync(popup.Caption, composer);
+            }
+        }
+    }
+}

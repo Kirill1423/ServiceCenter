@@ -1,0 +1,333 @@
+//
+// Copyright (c) Fela Ameghino 2015-2026
+//
+// Distributed under the GNU General Public License v3.0. (See accompanying
+// file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+//
+
+using Microsoft.Graphics.Canvas.Geometry;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Telegram.Collections;
+using Telegram.Common;
+using Telegram.Controls;
+using Telegram.Controls.Cells;
+using Telegram.Controls.Media;
+using Telegram.Navigation.Services;
+using Telegram.Services;
+using Telegram.Td.Api;
+using Telegram.Views.Popups;
+using Telegram.Views.Stars.Popups;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
+
+namespace Telegram.Views.Gifts.Popups
+{
+    public partial class GiftsForCraftingCollection : IncrementalCollection<ReceivedGift>
+    {
+        private readonly IClientService _clientService;
+        private readonly long _giftId;
+
+        private readonly GiftForResaleOrder _order = new GiftForResaleOrderPrice();
+        private readonly bool _forCrafting;
+        private readonly IList<UpgradedGiftAttributeId> _attributes = Array.Empty<UpgradedGiftAttributeId>();
+
+        private string _nextOffset = string.Empty;
+        public GiftsForCraftingCollection(IClientService clientService, long giftId, GiftsForCrafting crafting)
+            : base(crafting.Gifts.Where(x => x.Gift is SentGiftUpgraded upgraded && upgraded.Gift.OwnerId.IsUser(clientService.Options.MyId)))
+        {
+            _clientService = clientService;
+            _giftId = giftId;
+            _nextOffset = crafting.NextOffset;
+
+            HasMoreItems = crafting.NextOffset.Length > 0;
+        }
+
+        protected override async Task<IncrementalLoadResult> OnLoadMoreItemsAsync(uint count)
+        {
+            var totalCount = 0u;
+            var hasMoreItems = false;
+
+            var response = await _clientService.SendAsync(new GetGiftsForCrafting(_giftId, _nextOffset, 24));
+            if (response is GiftsForCrafting gifts)
+            {
+                foreach (var gift in gifts.Gifts)
+                {
+                    if (gift.Gift is SentGiftUpgraded upgraded && upgraded.Gift.OwnerId.IsUser(_clientService.Options.MyId))
+                    {
+                        Add(gift);
+                        totalCount++;
+                    }
+                }
+
+                _nextOffset = gifts.NextOffset;
+                hasMoreItems = gifts.NextOffset.Length > 0;
+            }
+            else
+            {
+                _nextOffset = string.Empty;
+            }
+
+            return new IncrementalLoadResult(totalCount, hasMoreItems);
+        }
+
+        public GiftForResaleOrder Order => _order;
+    }
+
+    public sealed partial class GiftCraftChoosePopup : ModalPopup, IResoldGiftsPopup
+    {
+        private readonly IClientService _clientService;
+        private readonly INavigationService _navigationService;
+
+        private readonly long _giftId;
+        private readonly int _resaleCount;
+        private readonly MessageSender _receiverId;
+
+        private ResoldGiftsCollection _gifts;
+
+        private ResoldGiftFilterManager _models;
+        private ResoldGiftFilterManager _backdrops;
+        private ResoldGiftFilterManager _symbols;
+
+        public GiftCraftChoosePopup(IClientService clientService, INavigationService navigationService, ReceivedGift gift, GiftsForCrafting crafting)
+        {
+            InitializeComponent();
+
+            _clientService = clientService;
+            _navigationService = navigationService;
+
+            if (gift.Gift is not SentGiftUpgraded upgraded)
+            {
+                return;
+            }
+
+            _giftId = upgraded.Gift.RegularGiftId;
+            //_resaleCount = valueInfo.TelegramListedGiftCount;
+            //_receiverId = receiverId;
+
+            Title = upgraded.Gift.Title;
+            //Subtitle.Text = Locale.Declension(Strings.R.Gift2ResaleCount, valueInfo.TelegramListedGiftCount);
+
+            _gifts = new ResoldGiftsCollection(clientService, this, upgraded.Gift.RegularGiftId, GiftResaleCurrencies.ForCrafting());
+            ScrollingHost.ItemsSource = _gifts;
+
+            ScrollingHost2.ItemsSource = new GiftsForCraftingCollection(clientService, upgraded.Gift.RegularGiftId, crafting);
+
+            //if (valueInfo.TelegramListedGiftCount >= 18)
+            {
+                OrderIcon.Text = Icons.DollarArrowUp16;
+                OrderText.Text = Strings.ResellGiftFilterSortPriceShort;
+                ModelButton.Content = Strings.Gift2ResaleFilterModel;
+                BackdropButton.Content = Strings.Gift2ResaleFilterBackdrop;
+                SymbolButton.Content = Strings.Gift2ResaleFilterSymbol;
+            }
+            //else
+            //{
+            //    FiltersRoot.Visibility = Visibility.Collapsed;
+            //}
+
+            Opened += OnOpened;
+        }
+
+        public ReceivedGift SelectedGift { get; private set; }
+
+        private void OnOpened(ModalPopup sender, ModalPopupOpenedEventArgs args)
+        {
+            ShowHideSkeleton();
+        }
+
+        public void UpdateItems(GiftsForResale gifts, bool updateFilters)
+        {
+            if (updateFilters)
+            {
+                if (gifts.Models.Count > 0)
+                {
+                    _models = new ResoldGiftFilterManager(_clientService, this, ModelButton, gifts.Models);
+                }
+
+                if (gifts.Backdrops.Count > 0)
+                {
+                    _backdrops = new ResoldGiftFilterManager(_clientService, this, BackdropButton, gifts.Backdrops);
+                }
+
+                if (gifts.Symbols.Count > 0)
+                {
+                    _symbols = new ResoldGiftFilterManager(_clientService, this, SymbolButton, gifts.Symbols);
+                }
+            }
+
+            Subtitle.Text = Locale.Declension(Strings.R.Gift2ResaleCount, gifts.TotalCount);
+            ShowHideSkeleton();
+        }
+
+        private bool _skeletonCollapsed = true;
+
+        private void ShowHideSkeleton()
+        {
+            if (_skeletonCollapsed && _gifts.Count == 0)
+            {
+                _skeletonCollapsed = false;
+                ShowSkeleton();
+            }
+            else if (_skeletonCollapsed is false && _gifts.Count > 0)
+            {
+                _skeletonCollapsed = true;
+                VisualUtilities.HideSkeleton(ScrollingHost);
+            }
+        }
+
+        private void ShowSkeleton()
+        {
+            var size = ScrollingHost.ActualSize;
+            var itemHeight = 136 + 4;
+            var itemWidth = (size.X - 4) / 3;
+
+            var rows = Math.Min(_resaleCount / 3, Math.Ceiling(size.Y / itemHeight));
+            var shapes = new List<CanvasGeometry>();
+
+            for (int i = 0; i < rows; i++)
+            {
+                for (int j = 0; j < 3; j++)
+                {
+                    shapes.Add(CanvasGeometry.CreateRoundedRectangle(null, 4 + j * itemWidth, 4 + itemHeight * i, itemWidth - 4, itemHeight - 4, 4, 4));
+                }
+            }
+
+            VisualUtilities.SetSkeleton(ScrollingHost, size, shapes.ToArray());
+        }
+
+        private async void OnItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is GiftForResale giftForResale)
+            {
+                var chat = await _clientService.GetChatFromMessageSenderAsync(null);
+
+                var response = await TransferGiftPopup.BuyAsync(_clientService, _navigationService, giftForResale.Gift, chat, _clientService.MyId, string.Empty.AsFormattedText(), false);
+                if (response is GiftResaleResultOk ok)
+                {
+                    //_aggregator.Publish(new UpdateGiftIsSold(_gift.ReceivedGiftId));
+                    SelectedGift = new ReceivedGift(ok.ReceivedGiftId, null, null, 0, false, false, false, false, false, false, false, 0, new SentGiftUpgraded(giftForResale.Gift), Array.Empty<int>(), 0, 0, false, 0, 0, 0, 0, 0, string.Empty, 0); ;
+                    Hide(ModalPopupResult.Primary);
+
+                    //if (chat != null)
+                    //{
+                    //    _navigationService.NavigateToChat(chat.Id);
+                    //    ToastPopup.Show(XamlRoot, string.Format("**{0}**\n{1}", Strings.BoughtResoldGiftToTitle, string.Format(Strings.BoughtResoldGiftToText, chat.Title)), new DelayedFileSource(_clientService, upgraded.Gift.Model.Sticker));
+                    //}
+                    //else
+                    //{
+                    //    ToastPopup.Show(XamlRoot, string.Format("**{0}**\n{1}", Strings.BoughtResoldGiftTitle, string.Format(Strings.BoughtResoldGiftText, upgraded.Gift.ToName())), new DelayedFileSource(_clientService, upgraded.Gift.Model.Sticker));
+                    //}
+                }
+                else if (response is Error error)
+                {
+                    ToastPopup.ShowError(XamlRoot, error);
+                }
+                else if (response is ErrorStarsNeeded)
+                {
+                    Hide();
+                    await _navigationService.ShowPopupAsync(new BuyPopup(), BuyStarsArgs.ForChannel(giftForResale.Gift.ResaleParameters.StarCount, 0));
+                }
+            }
+            else if (e.ClickedItem is ReceivedGift receivedGift)
+            {
+                SelectedGift = receivedGift;
+                Hide(ModalPopupResult.Primary);
+            }
+        }
+
+        private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+        {
+            if (args.InRecycleQueue)
+            {
+                return;
+            }
+            else if (args.ItemContainer.ContentTemplateRoot is ReceivedGiftCell receivedGiftCell)
+            {
+                if (args.Item is GiftForResale giftForResale)
+                {
+                    receivedGiftCell.UpdateGift(_clientService, giftForResale);
+                }
+                else if (args.Item is ReceivedGift receivedGift)
+                {
+                    receivedGiftCell.UpdateGift(_clientService, receivedGift);
+                }
+            }
+
+            args.Handled = true;
+        }
+
+        private void Order_Click(object sender, RoutedEventArgs e)
+        {
+            var flyout = new MenuFlyout();
+            flyout.CreateFlyoutItem(UpdateOrder, new GiftForResaleOrderPrice(), Strings.ResellGiftFilterSortPrice, Icons.DollarArrowUp);
+            flyout.CreateFlyoutItem(UpdateOrder, new GiftForResaleOrderPriceChangeDate(), Strings.ResellGiftFilterSortDate, Icons.CalendarArrowUp);
+            flyout.CreateFlyoutItem(UpdateOrder, new GiftForResaleOrderNumber(), Strings.ResellGiftFilterSortNumber, Icons.NumberSymbolArrowUp);
+
+            flyout.ShowAt(OrderButton, FlyoutPlacementMode.Bottom);
+        }
+
+        private void UpdateOrder(GiftForResaleOrder order)
+        {
+            UpdateItems(order, GetAttributes());
+
+            OrderText.Text = order switch
+            {
+                GiftForResaleOrderNumber => Strings.ResellGiftFilterSortNumberShort,
+                GiftForResaleOrderPriceChangeDate => Strings.ResellGiftFilterSortDateShort,
+                _ => Strings.ResellGiftFilterSortPriceShort
+            };
+
+            OrderIcon.Text = order switch
+            {
+                GiftForResaleOrderNumber => Icons.NumberSymbolArrowUp16,
+                GiftForResaleOrderPriceChangeDate => Icons.CalendarArrowUp16,
+                _ => Icons.DollarArrowUp16
+            };
+        }
+
+        private void Model_Click(object sender, RoutedEventArgs e)
+        {
+            _models?.ShowAt();
+        }
+
+        private void Backdrop_Click(object sender, RoutedEventArgs e)
+        {
+            _backdrops?.ShowAt();
+        }
+
+        private void Symbol_Click(object sender, RoutedEventArgs e)
+        {
+            _symbols?.ShowAt();
+        }
+
+        public void UpdateAttributes()
+        {
+            UpdateItems(_gifts.Order, GetAttributes());
+        }
+
+        public void UpdateItems(GiftForResaleOrder order, Vector<UpgradedGiftAttributeId> attributes)
+        {
+            _gifts = new ResoldGiftsCollection(_clientService, this, _giftId, order, attributes, GiftResaleCurrencies.ForCrafting());
+            ScrollingHost.ItemsSource = _gifts;
+            ShowHideSkeleton();
+        }
+
+        private Vector<UpgradedGiftAttributeId> GetAttributes()
+        {
+            if (_models == null || _backdrops == null || _symbols == null)
+            {
+                return Array.Empty<UpgradedGiftAttributeId>();
+            }
+
+            var attributes = new MutableVector<UpgradedGiftAttributeId>(_models.GetAttributes());
+            attributes.AddRange(_backdrops.GetAttributes());
+            attributes.AddRange(_symbols.GetAttributes());
+
+            return attributes;
+        }
+    }
+}

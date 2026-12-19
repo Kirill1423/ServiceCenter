@@ -1,0 +1,665 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Which app this component is built for: see Telegram.Native.vcxproj. -->
+  <PropertyGroup>
+    <TelegramWinUI Condition="'$(TelegramWinUI)' == '' And '$(SolutionName)' == 'Telegram.WinUI'">true</TelegramWinUI>
+  </PropertyGroup>
+  <Import Project="..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.props" Condition="Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.props')" />
+  <Import Project="..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.props" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.props')" />
+  <Import Project="..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props')" />
+  <Import Project="..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.props" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.props')" />
+  <Import Project="..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.props" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.props')" />
+  <PropertyGroup Label="Globals">
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
+    <CppWinRTGenerateWindowsMetadata>true</CppWinRTGenerateWindowsMetadata>
+    <MinimalCoreWin Condition="'$(TelegramWinUI)' != 'true'">true</MinimalCoreWin>
+    <ProjectGuid>{FDD3C45D-4CFF-4A90-8FEF-16CA70AB00BE}</ProjectGuid>
+    <ProjectName>Telegram.Native.Calls</ProjectName>
+    <RootNamespace>Telegram.Native.Calls</RootNamespace>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>14.0</MinimumVisualStudioVersion>
+    <AppContainerApplication Condition="'$(TelegramWinUI)' != 'true'">true</AppContainerApplication>
+    <ApplicationType Condition="'$(TelegramWinUI)' != 'true'">Windows Store</ApplicationType>
+    <ApplicationTypeRevision Condition="'$(TelegramWinUI)' != 'true'">10.0</ApplicationTypeRevision>
+    <!-- The SDK the apps target, not "10.0", the newest installed: a winmd from a newer SDK is
+         rejected by the app's reference (MSB3851), and the DLL is then never copied. -->
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.18362.0</WindowsTargetPlatformMinVersion>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <Version>1.0.0</Version>
+    <PackageOutputPath>%(OutputPath)</PackageOutputPath>
+    <GenerateLibraryLayout>true</GenerateLibraryLayout>
+    <CppWinRTProjectLanguage>C++/WinRT</CppWinRTProjectLanguage>
+    <CppWinRTLibs>
+    </CppWinRTLibs>
+    <CppWinRTModernIDL>true</CppWinRTModernIDL>
+    <CppWinRTUsePrefixes>true</CppWinRTUsePrefixes>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TelegramWinUI)' == 'true'">
+    <IntDir>$(Platform)\$(Configuration)\WinUI\</IntDir>
+    <!-- The metapackage drags in Microsoft.WindowsAppSDK.ML, whose targets verify that a native
+         project references its transitive dependencies. This component wants the Microsoft.UI
+         metadata and nothing else - it has no use for machine learning - so the check is what is
+         wrong here, not the references. The property is the one its own error message names. -->
+    <WindowsAppSDKMLVerifyTransitiveDependencies>false</WindowsAppSDKMLVerifyTransitiveDependencies>
+    <WindowsAppSDKVerifyTransitiveDependencies>false</WindowsAppSDKVerifyTransitiveDependencies>
+    <!-- The WebView2 package hands its winmd to cppwinrt only when it believes the project
+         wants WinRT, which it works out from TargetPlatformIdentifier being UAP or from the
+         Windows App SDK arriving as a PackageReference. Neither is true of a desktop C++
+         project that takes the SDK through packages.config, so it is said outright - without
+         it cppwinrt stops at 'Type Microsoft.Web.WebView2.Core.CoreWebView2 could not be
+         found', which is a Microsoft.UI.Xaml signature rather than anything of ours. -->
+    <WebView2UseWinRT>true</WebView2UseWinRT>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <GenerateManifest>false</GenerateManifest>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <LinkIncremental>true</LinkIncremental>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="PropertySheet.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>%(AdditionalOptions) /bigobj</AdditionalOptions>
+      <!-- 4146: WebRTC's clock.h divides an int64_t by the uint64_t kFractionsPerSecond, and the
+           /sdl that AppContainer projects get by default makes the warning an error. -->
+      <DisableSpecificWarnings>4996;4146</DisableSpecificWarnings>
+      <PreprocessorDefinitions>_WINRT_DLL;WIN32_LEAN_AND_MEAN;WINRT_LEAN_AND_MEAN;_SILENCE_CXX17_RESULT_OF_DEPRECATION_WARNING;_SILENCE_ALL_CXX20_DEPRECATION_WARNINGS;_USE_MATH_DEFINES;TGCALLS_UWP_DESKTOP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalUsingDirectories>$(WindowsSDK_WindowsMetadata);$(AdditionalUsingDirectories)</AdditionalUsingDirectories>
+      <!-- webrtc.lib carries BoringSSL, so <openssl/...> has to resolve to its headers rather than
+           to the vcpkg openssl port's, which this project does not link. -->
+      <AdditionalIncludeDirectories>.\rnnoise\include;..\Libraries\tgcalls\tgcalls;..\Libraries\tgcalls;$(TelegramVcpkgInstalledDir)include\third_party\boringssl\src\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateWindowsMetadata>false</GenerateWindowsMetadata>
+      <ModuleDefinitionFile>VoipManager.def</ModuleDefinitionFile>
+      <AdditionalDependencies>avcodec.lib;avformat.lib;avutil.lib;swscale.lib;ole32.lib;oleaut32.lib;Kernel32.lib;mfreadwrite.lib;mfplat.lib;mfuuid.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>Mfplat.dll;MFReadWrite.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+    </Link>
+  </ItemDefinitionGroup>
+  <!-- What the IDL names as UIComposition and UIXaml, the counterpart of UIFlavor.h. -->
+  <ItemDefinitionGroup Condition="'$(TelegramWinUI)' != 'true'">
+    <Midl>
+      <PreprocessorDefinitions>UIComposition=Windows.UI.Composition;UIXaml=Windows.UI.Xaml;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </Midl>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(TelegramWinUI)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>WINUI3;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Midl>
+      <PreprocessorDefinitions>WINUI3;UIComposition=Microsoft.UI.Composition;UIXaml=Microsoft.UI.Xaml;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </Midl>
+    <!-- The windows-triplet webrtc compiles the Win32 task queue (multimedia timers) and the
+         proxy authentication in http_common.cc, both of which the uwp one leaves out. -->
+    <Link>
+      <AdditionalDependencies>winmm.lib;secur32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\ChannelManager.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\DirectConnectionChannel.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\FieldTrialsConfig.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupAudioCapturePostProcessor.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupFrameTransformer.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\utils\gzip.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\ContentNegotiation.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\CustomDcSctpSocket.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\CustomParameters.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\ExternalSignalingConnection.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\InstanceNetworking.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\InstanceV2CompatImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\InstanceV2Impl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\InstanceV2ReferenceImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\MtProtoDtlsTransport.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\NativeNetworkingImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\RawTcpSocket.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\ReflectorPort.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\ReflectorRelayPortFactory.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\Signaling.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\SignalingConnection.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\SignalingEncryption.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\SignalingSctpConnection.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\SignalingTranslator.h" />
+    <ClInclude Include="BroadcastTimeRequestedEventArgs.h">
+      <DependentUpon>BroadcastTimeRequestedEventArgs.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\SctpDataChannelProviderInterfaceImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\TurnCustomizerImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\platform\uwp\UwpContext.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\platform\uwp\UwpScreenCapturer.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\platform\uwp\UwpScreenCapturerShader.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\AudioFrame.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupJoinPayload.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupJoinPayloadInternal.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\third-party\json11.hpp" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\FakeAudioDeviceModule.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\StaticThreads.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupInstanceCustomImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupInstanceReferenceImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupOpusDred.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupNetworkManager.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupAv1Decision.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupReferenceFieldTrials.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupVideoPayloadTypes.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\ScreencastSendParameters.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupExternalAudio.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\VideoStatsLog.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\v2\CompatSignalingFraming.h" />
+    <ClInclude Include="..\Libraries\tgcalls\macos\Sources\BroadcastAudio\BroadcastAudioClock.h" />
+    <ClInclude Include="..\Libraries\tgcalls\macos\Sources\BroadcastAudio\BroadcastAudioCore.h" />
+    <ClInclude Include="..\Libraries\tgcalls\macos\Sources\BroadcastAudio\BroadcastAudioLevels.h" />
+    <ClInclude Include="..\Libraries\tgcalls\macos\Sources\BroadcastAudio\BroadcastSpscQueue.h" />
+    <ClInclude Include="..\Libraries\tgcalls\macos\Sources\BroadcastMedia\BroadcastListenerAudio.h" />
+    <ClInclude Include="..\Libraries\tgcalls\macos\Sources\BroadcastMedia\BroadcastMediaIO.h" />
+    <ClInclude Include="..\Libraries\tgcalls\macos\Sources\BroadcastMedia\BroadcastPartHeader.h" />
+    <ClInclude Include="Broadcast\BroadcastController.h" />
+    <ClInclude Include="Broadcast\BroadcastHandoff.h" />
+    <ClInclude Include="Broadcast\BroadcastQueue.h" />
+    <ClInclude Include="Broadcast\BroadcastSession.h" />
+    <ClInclude Include="Broadcast\BroadcastStream.h" />
+    <ClInclude Include="Broadcast\BroadcastVideo.h" />
+    <ClInclude Include="Broadcast\BroadcastVideoPart.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\AudioDeviceHelper.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\group\GroupInstanceImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\CodecSelectHelper.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\CryptoHelper.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\EncryptedConnection.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\Instance.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\LogSinkImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\Message.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\PlatformContext.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\platform\PlatformInterface.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\platform\tdesktop\DesktopInterface.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\platform\tdesktop\VideoCameraCapturer.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\platform\tdesktop\VideoCapturerInterfaceImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\platform\tdesktop\VideoCapturerTrackSource.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\Stats.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\ThreadLocalObject.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\VideoCaptureInterface.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\VideoCaptureInterfaceImpl.h" />
+    <ClInclude Include="..\Libraries\tgcalls\tgcalls\VideoCapturerInterface.h" />
+    <ClInclude Include="BroadcastPartRequestedEventArgs.h">
+      <DependentUpon>BroadcastPartRequestedEventArgs.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="FrameReceivedEventArgs.h">
+      <DependentUpon>FrameReceivedEventArgs.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="GroupNetworkStateChangedEventArgs.h">
+      <DependentUpon>GroupNetworkStateChangedEventArgs.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="VoipLoopbackCapture.h" />
+    <ClInclude Include="MediaChannelDescriptionsRequestedEventArgs.h" />
+    <ClInclude Include="RemoteMediaStateUpdatedEventArgs.h">
+      <DependentUpon>RemoteMediaStateUpdatedEventArgs.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="rnnoise\include\rnnoise.h" />
+    <ClInclude Include="rnnoise\src\arch.h" />
+    <ClInclude Include="rnnoise\src\celt_lpc.h" />
+    <ClInclude Include="rnnoise\src\common.h" />
+    <ClInclude Include="rnnoise\src\kiss_fft.h" />
+    <ClInclude Include="rnnoise\src\opus_types.h" />
+    <ClInclude Include="rnnoise\src\pitch.h" />
+    <ClInclude Include="rnnoise\src\rnn.h" />
+    <ClInclude Include="rnnoise\src\rnn_data.h" />
+    <ClInclude Include="rnnoise\src\tansig_table.h" />
+    <ClInclude Include="rnnoise\src\_kiss_fft_guts.h" />
+    <ClInclude Include="VoipCallProtocol.h">
+      <DependentUpon>VoipCallProtocol.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="VoipCallServer.h">
+      <DependentUpon>VoipCallServer.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="VoipDescriptor.h">
+      <DependentUpon>VoipDescriptor.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="VoipGroupDescriptor.h">
+      <DependentUpon>VoipGroupDescriptor.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="VoipGroupManager.h">
+      <DependentUpon>VoipGroupManager.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="VoipManager.h">
+      <DependentUpon>VoipManager.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="VoipScreenCapture.h">
+      <DependentUpon>VoipScreenCapture.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="VoipVideoCapture.h">
+      <DependentUpon>VoipVideoCapture.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="VoipVideoChannelInfo.h">
+      <DependentUpon>VoipVideoChannelInfo.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="VoipVideoOutputSink.h">
+      <DependentUpon>VoipVideoOutputSink.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="VoipVideoOutput.h" />
+    <ClInclude Include="VoipVideoSourceGroup.h">
+      <DependentUpon>VoipVideoSourceGroup.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\ChannelManager.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\FieldTrialsConfig.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupAudioCapturePostProcessor.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupFrameTransformer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\utils\gzip.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\ContentNegotiation.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\CustomDcSctpSocket.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\ExternalSignalingConnection.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\InstanceV2CompatImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\InstanceV2Impl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\InstanceV2ReferenceImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\MtProtoDtlsTransport.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\NativeNetworkingImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\RawTcpSocket.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\ReflectorPort.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\ReflectorRelayPortFactory.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\Signaling.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\SignalingConnection.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\SignalingEncryption.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\SignalingSctpConnection.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\SignalingTranslator.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="BroadcastTimeRequestedEventArgs.cpp">
+      <DependentUpon>BroadcastTimeRequestedEventArgs.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\SctpDataChannelProviderInterfaceImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\TurnCustomizerImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\platform\uwp\UwpScreenCapturer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupJoinPayloadInternal.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\third-party\json11.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\FakeAudioDeviceModule.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\StaticThreads.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupInstanceCustomImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupInstanceReferenceImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupNetworkManager.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupAv1Decision.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupReferenceFieldTrials.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupVideoPayloadTypes.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\InstanceNetworking.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\ScreencastSendParameters.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupOpusDred.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupExternalAudio.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\v2\VideoStatsLog.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\macos\Sources\BroadcastAudio\BroadcastAudioClock.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\macos\Sources\BroadcastAudio\BroadcastAudioCore.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\macos\Sources\BroadcastAudio\BroadcastAudioLevels.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\macos\Sources\BroadcastMedia\BroadcastMediaIO.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\macos\Sources\BroadcastMedia\BroadcastPartHeader.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Broadcast\BroadcastController.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Broadcast\BroadcastHandoff.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Broadcast\BroadcastListenerAudio.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Broadcast\BroadcastQueue.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Broadcast\BroadcastSession.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Broadcast\BroadcastStream.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Broadcast\BroadcastVideo.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Broadcast\BroadcastVideoPart.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\AudioDeviceHelper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\CodecSelectHelper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\CryptoHelper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\EncryptedConnection.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\Instance.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\LogSinkImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\Message.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\platform\tdesktop\DesktopInterface.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\platform\tdesktop\VideoCameraCapturer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\platform\tdesktop\VideoCapturerInterfaceImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\platform\tdesktop\VideoCapturerTrackSource.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\ThreadLocalObject.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\VideoCaptureInterface.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\tgcalls\tgcalls\VideoCaptureInterfaceImpl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="BroadcastPartRequestedEventArgs.cpp">
+      <DependentUpon>BroadcastPartRequestedEventArgs.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="FrameReceivedEventArgs.cpp">
+      <DependentUpon>FrameReceivedEventArgs.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="GroupNetworkStateChangedEventArgs.cpp">
+      <DependentUpon>GroupNetworkStateChangedEventArgs.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="VoipLoopbackCapture.cpp" />
+    <ClCompile Include="MediaChannelDescriptionsRequestedEventArgs.cpp" />
+    <ClCompile Include="RemoteMediaStateUpdatedEventArgs.cpp">
+      <DependentUpon>RemoteMediaStateUpdatedEventArgs.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="rnnoise\src\celt_lpc.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="rnnoise\src\denoise.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="rnnoise\src\kiss_fft.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="rnnoise\src\pitch.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="rnnoise\src\rnn.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="rnnoise\src\rnn_data.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="rnnoise\src\rnn_reader.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="VoipCallProtocol.cpp">
+      <DependentUpon>VoipCallProtocol.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="VoipCallServer.cpp">
+      <DependentUpon>VoipCallServer.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="VoipDescriptor.cpp">
+      <DependentUpon>VoipDescriptor.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="VoipGroupDescriptor.cpp">
+      <DependentUpon>VoipGroupDescriptor.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="VoipGroupManager.cpp">
+      <DependentUpon>VoipGroupManager.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="VoipManager.cpp">
+      <DependentUpon>VoipManager.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
+    <ClCompile Include="VoipScreenCapture.cpp">
+      <DependentUpon>VoipScreenCapture.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="VoipVideoCapture.cpp">
+      <DependentUpon>VoipVideoCapture.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="VoipVideoChannelInfo.cpp">
+      <DependentUpon>VoipVideoChannelInfo.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="VoipVideoOutputSink.cpp">
+      <DependentUpon>VoipVideoOutputSink.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="VoipVideoSourceGroup.cpp">
+      <DependentUpon>VoipVideoSourceGroup.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Midl Include="BroadcastPartRequestedEventArgs.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="BroadcastTimeRequestedEventArgs.idl" />
+    <Midl Include="FrameReceivedEventArgs.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="GroupNetworkStateChangedEventArgs.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="MediaChannelDescriptionsRequestedEventArgs.idl" />
+    <Midl Include="RemoteMediaStateUpdatedEventArgs.idl" />
+    <Midl Include="Telegram.Native.Calls.idl" />
+    <Midl Include="VoipCallProtocol.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="VoipCallServer.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="VoipDescriptor.idl" />
+    <Midl Include="VoipGroupDescriptor.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="VoipGroupManager.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="VoipManager.idl" />
+    <Midl Include="VoipScreenCapture.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="VoipVideoCapture.idl" />
+    <Midl Include="VoipVideoChannelInfo.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="VoipVideoOutputSink.idl" />
+    <Midl Include="VoipVideoSourceGroup.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Libraries\tgcalls\tgcalls\platform\uwp\UwpScreenCapturer.hlsl" />
+    <None Include="packages.config" />
+    <None Include="VoipManager.def" />
+    <None Include="PropertySheet.props" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="VoipManager.rc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets" Condition="Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets')" />
+    <Import Project="..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.targets')" />
+    <Import Project="..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets')" />
+    <Import Project="..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.targets')" />
+    <Import Project="..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.targets')" />
+    <Import Project="..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets')" />
+    <Import Project="..\packages\Microsoft.Windows.ImplementationLibrary.1.0.260126.7\build\native\Microsoft.Windows.ImplementationLibrary.targets" Condition="Exists('..\packages\Microsoft.Windows.ImplementationLibrary.1.0.260126.7\build\native\Microsoft.Windows.ImplementationLibrary.targets')" />
+  </ImportGroup>
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.props'))" />
+    <Error Condition="!Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.props'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.props'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.props'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets'))" />
+    <Error Condition="!Exists('..\packages\Microsoft.Windows.ImplementationLibrary.1.0.260126.7\build\native\Microsoft.Windows.ImplementationLibrary.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Windows.ImplementationLibrary.1.0.260126.7\build\native\Microsoft.Windows.ImplementationLibrary.targets'))" />
+  </Target>
+</Project>

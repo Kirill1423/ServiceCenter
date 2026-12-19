@@ -1,0 +1,116 @@
+ServiceCenter 0.30.1 — third-party components
+
+ServiceCenter and adapted Unigram are GNU GPL version 3 software.
+Unigram base: a82e016fade080651e0c12ba1afd98fb5f727ac3.
+https://github.com/TelegramMessenger/Unigram
+See LICENSE.txt, SOURCE.txt and Unigram/licenses, including the modification
+description and dependency notices. Unigram uses an isolated .NET 11 process,
+its own patched TDLib and native dependencies; these must not replace the
+main application's older TDLib ABI.
+
+Microsoft Win2D 1.4.0 is built from MIT-licensed public sources at
+25680382dd2136779e10ea6084f0c5ba437ae288, with local desktop-build adaptations.
+https://github.com/microsoft/Win2D
+The Microsoft-signed NuGet native binary is not shipped.
+See Unigram/licenses/Win2D-source-LICENSE.txt and SOURCE-BUILD.md in the sources.
+
+The embedded client retains Windows App SDK / WinUI / WebView2, CsWinRT,
+Markdig, SQLitePCLRaw, FFmpeg, WebRTC, OpenSSL, zlib, libwebp, libyuv,
+Opus, Ogg, dav1d, LZ4, Nova, wallet-engine and their component notices under
+Unigram/licenses. Release VC++ runtime DLLs are supplied app-locally.
+tlottie 1.0.6, pinned 92df98d, is MIT-licensed. Copyright 2026 dkaraush.
+See Unigram/licenses/tlottie-LICENSE.txt; corresponding sources are included
+under src/tlottie in the accompanying source archive.
+
+Microsoft.NETCore.App / Microsoft.WindowsDesktop.App 10.0.14
+Microsoft and .NET Foundation contributors.
+See licenses/dotnet-LICENSE.txt, dotnet-THIRD-PARTY-NOTICES.txt,
+and windowsdesktop-LICENSE.txt.
+
+Microsoft.Data.Sqlite / Microsoft.Data.Sqlite.Core 10.0.0
+Copyright (c) .NET Foundation and Contributors. MIT.
+https://github.com/dotnet/efcore/tree/v10.0.0
+See licenses/sqlite-MIT.txt.
+
+SQLitePCLRaw.bundle_e_sqlite3, core, provider.e_sqlite3, lib.e_sqlite3 2.1.14
+Eric Sink and SQLitePCL.raw contributors. Apache License 2.0.
+https://github.com/ericsink/SQLitePCL.raw
+See licenses/sqlitepcl-LICENSE.txt.
+
+Embedded SQLite engine reports version 3.54.0 in runtime verification.
+SQLite is public domain: https://sqlite.org/copyright.html
+No modifications to these components were made for this application.
+
+Installer built with Inno Setup 7.1.1.
+Copyright (C) 1997-2026 Jordan Russell.
+Portions Copyright (C) 2000-2026 Martijn Laan.
+https://jrsoftware.org/
+See licenses/inno-LICENSE.txt.
+
+Microsoft.Windows.SDK.NET.Ref 10.0.19041.57
+Microsoft.Windows.SDK.NET.dll and WinRT.Runtime.dll.
+Copyright (c) Microsoft Corporation.
+See licenses/windows-sdk-LICENSE.rtf and licenses/cswinrt-LICENSE.txt.
+https://github.com/microsoft/CsWinRT
+
+LibreOffice 26.8.2.2 — optional-format import converter bundled locally.
+The Document Foundation and contributors. MPL 2.0 and component licenses.
+See converter/license.txt, converter/LICENSE.html, converter/NOTICE and
+converter/SOURCE.txt for licensing and exact source-code availability.
+No changes to LibreOffice binaries were made. No fonts are installed.
+The converter includes the official MSI's x64 Microsoft Visual C++ runtime.
+
+The embedded empty presentation template was created for ServiceCenter
+using LibreOffice. It contains no user presentation content.
+
+Bible translation texts are not bundled in this installer. Users import
+their own BibleQuote/VisioBible or MyBible modules. Translation metadata
+and copyright information are retained in the local imported library.
+Book-name abbreviations are reference metadata, not Bible verse texts.
+
+NAudio 2.2.1 — Windows audio playback and decoding. MIT license.
+Copyright Mark Heath. https://github.com/naudio/NAudio
+See licenses/NAudio-LICENSE.txt.
+
+NVorbis 0.10.5 — Ogg Vorbis decoder. MIT license.
+Copyright Andrew Ward. https://github.com/NVorbis/NVorbis
+See licenses/NVorbis-LICENSE.txt.
+Music recordings and test fixtures are not distributed with the application.
+
+TDLib 1.8.71 / tdlib.native.win-x64 1.8.71. Boost Software License 1.0.
+Copyright 2018-2026 TDLib authors and tdlib.native contributors.
+Native package repository commit bf0b58465b97b1749bbfc1e556db1a87db78feef.
+https://github.com/ForNeVeR/tdlib.native
+https://github.com/tdlib/td
+See licenses/TDLib-LICENSE.txt.
+Native dependencies: OpenSSL 3.6.5 (Apache 2.0) and zlib 1.4 (Zlib license).
+See licenses/OpenSSL-LICENSE.txt and zlib-LICENSE.txt.
+The x64 VC++ runtime supplied with LibreOffice is also included app-locally
+for TDLib; its license is retained in converter/license.txt.
+
+Microsoft.Web.WebView2 SDK 1.0.3650.58.
+Copyright Microsoft Corporation. See licenses/WebView2-LICENSE.txt and
+WebView2-NOTICE.txt. The Evergreen Runtime is not bundled; the app offers
+a link to Microsoft's official download when it is needed.
+
+Lottie Web Light 5.13.0. MIT license. Copyright Airbnb, Inc.
+https://github.com/airbnb/lottie-web/tree/v5.13.0
+Unmodified bundled light player SHA-256:
+9588432BEC30C8EF8200BAC4A67D8AAAD881047BC2A6C9FA624D90EC96402410
+See licenses/lottie-LICENSE.txt. Expressions are not supported by the light build.
+
+This application uses the Telegram API. It is an independent application,
+not an official Telegram product. Telegram API terms: https://core.telegram.org/api/terms
+No account database, API credentials, messages or downloaded attachments
+are included in this installer.
+
+Fluent System Icons: selected SVG assets, MIT license, Microsoft Corporation.
+Pinned source a3de63245b4fa49c30e20d9838593a105affe774.
+https://github.com/microsoft/fluentui-system-icons
+See Assets/Icons/Fluent-LICENSE.txt and Fluent-SOURCE.txt.
+
+Lucide: selected SVG assets with full ISC/retained component notices.
+Pinned source 8e3f283942b76e31d97515695d2cc250db1f2fa4.
+https://github.com/lucide-icons/lucide
+See Assets/Icons/Lucide-LICENSE.txt and Lucide-SOURCE.txt.
+These icons use WPF geometry; no additional runtime package is included.

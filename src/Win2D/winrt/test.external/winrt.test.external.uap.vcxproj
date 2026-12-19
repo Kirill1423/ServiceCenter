@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{f33c7cb9-5eca-47b7-9393-81e6e8f0bd34}</ProjectGuid>
+    <RootNamespace>Canvas.Test</RootNamespace>
+    <TargetPlatformIdentifier>UAP</TargetPlatformIdentifier>
+    <MinimumVisualStudioVersion>14.0</MinimumVisualStudioVersion>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <UnitTestPlatformVersion Condition="'$(UnitTestPlatformVersion)' == ''">16.0</UnitTestPlatformVersion>
+    <WindowsTargetPlatformVersion>10.0.19041.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>
+    <PlatformToolset>v143</PlatformToolset>
+    <_NoWinAPIFamilyApp>true</_NoWinAPIFamilyApp>
+  </PropertyGroup>
+  <Import Project="..\..\build\Win2D.cpp.props" />
+  <Import Project="..\..\build\HybridCRT.props" />
+  <PropertyGroup>
+    <UseCrtSDKReferenceStaticWarning>false</UseCrtSDKReferenceStaticWarning>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(WindowsAppSdkWinUI_props)" Condition="Exists('$(WindowsAppSdkWinUI_props)')" />
+  <Import Project="$(WindowsAppSdkInteractiveExperiences_props)" Condition="Exists('$(WindowsAppSdkInteractiveExperiences_props)')" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration">
+    <DesktopCompatible>true</DesktopCompatible>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <PackageCertificateKeyFile>$(AssetDir)TemporaryKey.pfx</PackageCertificateKeyFile>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalIncludeDirectories>$(VCInstallDir)UnitTest\include\UWP;..\Inc;$(EtwDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>ENABLE_WINRT_EXPERIMENTAL_TYPES=1;WRT_EXPORT;WINUI3;_UNICODE;UNICODE;_SILENCE_STDEXT_ARR_ITERS_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- Suppress warnings about using Windows.UI.Color without referencing Windows.winmd -->
+      <DisableSpecificWarnings>4691;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(VCInstallDir)UnitTest\lib\UWP;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>dxguid.lib;d3d11.lib;d2d1.lib;dwrite.lib;User32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="CanvasBrushTests.cpp" />
+    <ClCompile Include="CanvasCommandListTests.cpp" />
+    <ClCompile Include="CanvasControlTests.cpp" />
+    <ClCompile Include="CanvasCreateResourcesEventArgsTests.cpp" />
+    <ClCompile Include="CanvasDeviceTests.cpp" />
+    <ClCompile Include="CanvasBitmapTests.cpp" />
+    <ClCompile Include="CanvasImageInteropTests.cpp" />
+    <ClCompile Include="CanvasSvgAttributeTests.cpp" />
+    <ClCompile Include="CanvasVirtualBitmapTests.cpp" />
+    <ClCompile Include="CanvasEffectsTests.cpp" />
+    <ClCompile Include="CanvasDrawingSessionTests.cpp" />
+    <ClCompile Include="CanvasGeometryTests.cpp" />
+    <ClCompile Include="CanvasGradientMeshTests.cpp" />
+    <ClCompile Include="CanvasImageTests.cpp" />
+    <ClCompile Include="CanvasImageBrushTests.cpp" />
+    <ClCompile Include="CanvasImageSourceTests.cpp" />
+    <ClCompile Include="CanvasRenderTargetTests.cpp" />
+    <ClCompile Include="CanvasStrokeStyleTests.cpp" />
+    <ClCompile Include="CanvasSwapChainTests.cpp" />
+    <ClCompile Include="CanvasFontFaceTests.cpp" />
+    <ClCompile Include="CanvasFontSetTests.cpp" />
+    <ClCompile Include="CanvasSvgDocumentTests.cpp" />
+    <ClCompile Include="CanvasTextAnalyzerTests.cpp" />
+    <ClCompile Include="CanvasTextFormatTests.cpp" />
+    <ClCompile Include="CanvasTextLayoutTests.cpp" />
+    <ClCompile Include="CanvasTextRendererTests.cpp" />
+    <ClCompile Include="CanvasTextRenderingParametersTests.cpp" />
+    <ClCompile Include="CanvasTypographyTests.cpp" />
+    <ClCompile Include="ColorManagementProfileTests.cpp" />
+    <ClCompile Include="DebugLayer.cpp" />
+    <ClCompile Include="Direct3DSurfaceInteropTests.cpp" />
+    <ClCompile Include="DWriteExperiments.cpp" />
+    <ClCompile Include="EffectTransferTable3DTests.cpp" />
+    <ClCompile Include="Helpers.cpp" />
+    <ClCompile Include="CanvasFactoryNativeTests.cpp" />
+    <ClCompile Include="Matrix5x4Test.cpp" />
+    <ClCompile Include="RefCountTests.cpp" />
+    <ClInclude Include="DebugLayer.h" />
+    <ClInclude Include="targetver.h" />
+    <ClInclude Include="Helpers.h" />
+    <ClCompile Include="EnumTests.cpp" />
+    <ClCompile Include="DeviceTests.cpp" />
+    <ClCompile Include="PolymorphicBitmapTests.cpp" />
+    <ClCompile Include="SurfaceTests.cpp" />
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="$(AssetDir)imageTiger.jpg">
+      <Link>Assets\imageTiger.jpg</Link>
+    </Image>
+    <Image Include="$(AssetDir)HighDpiGrid.png">
+      <Link>Assets\HighDpiGrid.png</Link>
+    </Image>
+    <Image Include="Images\x.bmp">
+      <Link>Images\x.bmp</Link>
+    </Image>
+    <Image Include="Images\x.ico">
+      <Link>Images\x.ico</Link>
+    </Image>
+    <Image Include="Images\x.tif">
+      <Link>Images\x.tif</Link>
+    </Image>
+    <Image Include="Images\x_1x1.DDS" />
+    <Image Include="Images\x_2x2.DDS" />
+    <Image Include="Images\x_3x3.DDS" />
+    <Image Include="Images\x_4x4.DDS" />
+    <Image Include="Images\x_4x5.DDS" />
+    <Image Include="Images\x_5x4.DDS" />
+    <Image Include="Images\x_B8G8R8A8_UNORM.DDS" />
+    <Image Include="Images\x_BC1_UNORM.DDS" />
+    <Image Include="Images\x_BC1_UNORM_SRGB.DDS" />
+    <Image Include="Images\x_BC2_UNORM.DDS" />
+    <Image Include="Images\x_BC2_UNORM_SRGB.DDS" />
+    <Image Include="Images\x_BC3_UNORM.DDS" />
+    <Image Include="Images\x_BC3_UNORM_SRGB.DDS" />
+    <Image Include="Images\x_D3DFMT_ARGB.DDS" />
+    <Image Include="Images\x_DXT1.DDS" />
+    <Image Include="Images\x_DXT2.DDS" />
+    <Image Include="Images\x_DXT3.DDS" />
+    <Image Include="Images\x_DXT4.DDS" />
+    <Image Include="Images\x_DXT5.DDS" />
+    <Image Include="Images\x_R8G8B8A8_UNORM.DDS" />
+    <Font Include="$(AssetDir)Symbols.ttf" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="UnitTestApp.xaml.h">
+      <DependentUpon>UnitTestApp.xaml</DependentUpon>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="UnitTestApp.xaml">
+      <SubType>Designer</SubType>
+    </ApplicationDefinition>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="UnitTestApp.xaml.cpp">
+      <DependentUpon>UnitTestApp.xaml</DependentUpon>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <SDKReference Include="CppUnitTestFramework.Universal, Version=$(UnitTestPlatformVersion)" />
+    <SDKReference Include="TestPlatform.Universal, Version=$(UnitTestPlatformVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <AppxManifest Include="winrt.test.external.uap.appxmanifest">
+      <SubType>Designer</SubType>
+    </AppxManifest>
+    <None Include="$(AssetDir)TemporaryKey.pfx" />
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="$(AssetDir)UnitTestLogo.scale-100.png">
+      <Link>Assets\UnitTestLogo.scale-100.png</Link>
+    </Image>
+    <Image Include="$(AssetDir)UnitTestSmallLogo44x44.scale-100.png">
+      <Link>Assets\UnitTestSmallLogo44x44.scale-100.png</Link>
+    </Image>
+    <Image Include="$(AssetDir)UnitTestSplashScreen.scale-100.png">
+      <Link>Assets\UnitTestSplashScreen.scale-100.png</Link>
+    </Image>
+    <Image Include="$(AssetDir)UnitTestStoreLogo.scale-100.png">
+      <Link>Assets\UnitTestStoreLogo.scale-100.png</Link>
+    </Image>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\dll\winrt.dll.uap.vcxproj">
+      <Project>{8cf21e5d-e0a2-4fe7-8e2b-a025cf52dcfb}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup>
+    <Import Project="$(WindowsAppSdkWinUI_targets)" Condition="Exists('$(WindowsAppSdkWinUI_targets)')" />
+    <Import Project="$(WindowsAppSdkInteractiveExperiences_targets)" Condition="Exists('$(WindowsAppSdkInteractiveExperiences_targets)')" />
+  </ImportGroup>
+  <Import Project="..\..\build\Win2D.cpp.targets" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <!-- 
+           Having the MidlRT and AbiWinRT packages causes a Microsoft.Graphics.Canvas.h file to be generated in the \obj\winrt.test.external.uap\ folder.
+           Ideally the following statement adding include directories should be placed in the previous ClCompile clause.
+           However, by doing so, <Microsoft.Graphics.Canvas.h> will refer to the file located at the \obj\winrt.test.external.uap\ folder.
+           When the AdditionalIncludeDirectories statement is placed at the end of the file, as follows, 
+           <Microsoft.Graphics.Canvas.h> starts referring to the file located at the \obj\winrt.lib.uap\ folder, which is the desired one.
+           In the future, the nuget packages should be able to be removed, and thus the AdditionalIncludeDirectories clause should be moved back.
+      -->
+      <AdditionalIncludeDirectories>..\..\obj\winrt.lib.uap\$(FullPlatform)\$(Configuration)\Generated Files;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
+    </PropertyGroup>
+      <Error Condition="!Exists('$(WindowsAppSdkWinUI_props)')" Text="$([System.String]::Format('$(ErrorText)', '$(WindowsAppSdkWinUI_props)'))" />
+      <Error Condition="!Exists('$(WindowsAppSdkWinUI_targets)')" Text="$([System.String]::Format('$(ErrorText)', '$(WindowsAppSdkWinUI_targets)'))" />
+      <Error Condition="!Exists('$(WindowsAppSdkInteractiveExperiences_props)')" Text="$([System.String]::Format('$(ErrorText)', '$(WindowsAppSdkInteractiveExperiences_props)'))" />
+      <Error Condition="!Exists('$(WindowsAppSdkInteractiveExperiences_targets)')" Text="$([System.String]::Format('$(ErrorText)', '$(WindowsAppSdkInteractiveExperiences_targets)'))" />
+  </Target>
+</Project>

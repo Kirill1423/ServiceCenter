@@ -1,0 +1,6 @@
+AUTHORS
+LICENSE
+bindings/go/LICENSE
+examples/wchess/wchess.wasm/chessboardjs-1.0.0/js/chessboard-1.0.0/LICENSE.md
+tests/earnings21/normalizers/LICENSE
+tests/librispeech/normalizers/LICENSE

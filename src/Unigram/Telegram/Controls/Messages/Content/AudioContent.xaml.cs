@@ -1,0 +1,532 @@
+//
+// Copyright (c) Fela Ameghino 2015-2026
+//
+// Distributed under the GNU General Public License v3.0. (See accompanying
+// file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+//
+
+using System;
+using Telegram.Common;
+using Telegram.Converters;
+using Telegram.Services;
+using Telegram.Td.Api;
+using Telegram.ViewModels;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+
+namespace Telegram.Controls.Messages.Content
+{
+    // TODO: turn the whole control into a Button
+    public sealed partial class AudioContent : FileButton, IContent, IContentWithWrap
+    {
+        private MessageViewModel _message;
+        public MessageViewModel Message => _message;
+
+        private long _fileToken;
+
+        public AudioContent(MessageViewModel message)
+        {
+            _message = message;
+
+            DefaultStyleKey = typeof(AudioContent);
+        }
+
+        public AudioContent()
+        {
+            DefaultStyleKey = typeof(AudioContent);
+        }
+
+        #region InitializeComponent
+
+        private AutomaticDragHelper ButtonDrag;
+
+        private FileButton Button => this;
+        private Grid Icon;
+        private Grid DownloadPanel;
+        private FileButton Download;
+        private TextBlock Title;
+        private TextBlock TitleTrim;
+        private TextBlock Subtitle;
+        private bool _templateApplied;
+
+        protected override void OnApplyTemplate()
+        {
+            base.OnApplyTemplate();
+
+            Icon = GetTemplateChild(nameof(Icon)) as Grid;
+            DownloadPanel = GetTemplateChild(nameof(DownloadPanel)) as Grid;
+            Download = GetTemplateChild(nameof(Download)) as FileButton;
+            Title = GetTemplateChild(nameof(Title)) as TextBlock;
+            TitleTrim = GetTemplateChild(nameof(TitleTrim)) as TextBlock;
+            Subtitle = GetTemplateChild(nameof(Subtitle)) as TextBlock;
+
+            ButtonDrag = new AutomaticDragHelper(Button, true);
+            ButtonDrag.StartDetectingDrag();
+
+            Button.Click += Button_Click;
+            Button.DragStarting += Button_DragStarting;
+
+            Download.Click += Download_Click;
+
+            _templateApplied = true;
+
+            if (_message != null)
+            {
+                UpdateMessage(_message);
+            }
+        }
+
+        #endregion
+
+        protected override void OnLoaded()
+        {
+            base.OnLoaded();
+
+            var audio = GetContent(_message);
+            if (audio == null || !_templateApplied)
+            {
+                return;
+            }
+
+            // Subscribe to the session-lived Playback service only while connected. Subscribing on
+            // bind (UpdateMessage/UpdatePlayback, gated by IsConnected) leaked controls that were
+            // prepared but never loaded, so OnUnloaded/Recycle never ran. The visuals were already
+            // set during bind; here we only (re)establish the subscriptions, so it stays cheap.
+            var playback = LifetimeService.Current.Playback;
+            playback.SourceChanged -= OnPlaybackStateChanged;
+            playback.SourceChanged += OnPlaybackStateChanged;
+
+            UpdatePlayback(_message, audio, audio.AudioValue);
+        }
+
+        protected override void OnUnloaded()
+        {
+            base.OnUnloaded();
+
+            LifetimeService.Current.Playback.SourceChanged -= OnPlaybackStateChanged;
+            LifetimeService.Current.Playback.StateChanged -= OnPlaybackStateChanged;
+            LifetimeService.Current.Playback.PositionChanged -= OnPositionChanged;
+        }
+
+        public void UpdateMessage(MessageViewModel message)
+        {
+            _message = message;
+
+            LifetimeService.Current.Playback.SourceChanged -= OnPlaybackStateChanged;
+
+            var audio = GetContent(message);
+            if (audio == null || !_templateApplied)
+            {
+                return;
+            }
+
+            if (IsConnected)
+            {
+                LifetimeService.Current.Playback.SourceChanged += OnPlaybackStateChanged;
+            }
+
+            if (string.IsNullOrEmpty(audio.Title))
+            {
+                var index = audio.FileName.LastIndexOf('.');
+                if (index > 0)
+                {
+                    Title.Text = audio.FileName.Substring(0, index + 1);
+                    TitleTrim.Text = audio.FileName.Substring(index + 1);
+                }
+                else
+                {
+                    Title.Text = audio.FileName;
+                    TitleTrim.Text = string.Empty;
+                }
+            }
+            else
+            {
+                if (string.IsNullOrEmpty(audio.Performer))
+                {
+                    Title.Text = audio.Title;
+                }
+                else
+                {
+                    Title.Text = $"{audio.Title} - {audio.Performer}";
+                }
+
+                TitleTrim.Text = string.Empty;
+            }
+
+            Button.SetThumbnail(message.ClientService, audio.AlbumCoverThumbnail, audio.AlbumCoverMinithumbnail);
+
+            UpdateManager.Subscribe(this, message, audio.AudioValue, ref _fileToken, UpdateFile);
+            UpdateFile(message, audio.AudioValue);
+        }
+
+        public void Mockup(MessageAudio audio)
+        {
+            Title.Text = audio.Audio.GetTitle();
+            Subtitle.Text = audio.Audio.GetDuration() + ", " + FileSizeConverter.Convert(4190000);
+
+            Button.SetGlyph(0, MessageContentState.Play);
+            Download.SetGlyph(0, MessageContentState.Download);
+        }
+
+        #region Playback
+
+        private void OnPlaybackStateChanged(IPlaybackService sender, object args)
+        {
+            this.BeginOnUIThread(() =>
+            {
+                var audio = GetContent(_message);
+                if (audio == null)
+                {
+                    Recycle();
+                    return;
+                }
+
+                UpdateFile(_message, audio.AudioValue);
+            });
+        }
+
+        private void OnPositionChanged(IPlaybackService sender, PlaybackPositionChangedEventArgs args)
+        {
+            var position = args.Position;
+            var duration = args.Duration;
+
+            this.BeginOnUIThread(() => UpdatePosition(position, duration));
+        }
+
+        private void UpdatePosition(TimeSpan position, TimeSpan duration)
+        {
+            var message = _message;
+            if (message == null)
+            {
+                return;
+            }
+
+            if (message.AreTheSame(LifetimeService.Current.Playback.CurrentItem) /*&& !_pressed*/)
+            {
+                Subtitle.Text = FormatTime(position) + " / " + FormatTime(duration);
+            }
+        }
+
+        private string FormatTime(TimeSpan span)
+        {
+            if (span.TotalHours >= 1)
+            {
+                return span.ToString("h\\:mm\\:ss");
+            }
+            else
+            {
+                return span.ToString("mm\\:ss");
+            }
+        }
+
+        #endregion
+
+        private void UpdateFile(File file)
+        {
+            if (_message.AreTheSame(LifetimeService.Current.Playback.CurrentItem))
+            {
+                return;
+            }
+
+            UpdateFile(_message, file);
+        }
+
+        private void UpdateFile(MessageViewModel message, File file)
+        {
+            var audio = GetContent(message);
+            if (audio == null || !_templateApplied)
+            {
+                return;
+            }
+
+            LifetimeService.Current.Playback.StateChanged -= OnPlaybackStateChanged;
+            LifetimeService.Current.Playback.PositionChanged -= OnPositionChanged;
+
+            if (audio.AudioValue.Id != file.Id)
+            {
+                return;
+            }
+
+            var size = Math.Max(file.Size, file.ExpectedSize);
+            var state = file.GetFileState(message, audio);
+
+            if (state == MessageContentState.Downloading)
+            {
+                FileButton target;
+                if (AppSettings.IsStreamingEnabled)
+                {
+                    target = Download;
+                    DownloadPanel.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    target = Button;
+                    DownloadPanel.Visibility = Visibility.Collapsed;
+                }
+
+                target.SetGlyph(file.Id, MessageContentState.Downloading);
+                target.Progress = (double)file.Local.DownloadedSize / size;
+
+                Subtitle.Text = string.Format("{0} / {1}", FileSizeConverter.Convert(file.Local.DownloadedSize, size), FileSizeConverter.Convert(size));
+            }
+            else if (state == MessageContentState.Uploading)
+            {
+                DownloadPanel.Visibility = Visibility.Collapsed;
+
+                Button.SetGlyph(file.Id, MessageContentState.Uploading);
+                Button.Progress = (double)file.Remote.UploadedSize / size;
+
+                Subtitle.Text = string.Format("{0} / {1}", FileSizeConverter.Convert(file.Remote.UploadedSize, size), FileSizeConverter.Convert(size));
+            }
+            else if (state == MessageContentState.Download)
+            {
+                FileButton target;
+                if (AppSettings.IsStreamingEnabled)
+                {
+                    target = Download;
+                    DownloadPanel.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    target = Button;
+                    DownloadPanel.Visibility = Visibility.Collapsed;
+                }
+
+                target.SetGlyph(file.Id, MessageContentState.Download);
+                target.Progress = 0;
+
+                Subtitle.Text = audio.GetDuration() + " - " + FileSizeConverter.Convert(size);
+            }
+            else
+            {
+                DownloadPanel.Visibility = Visibility.Collapsed;
+
+                if (!AppSettings.IsStreamingEnabled)
+                {
+                    UpdatePlayback(message, audio, file);
+                }
+            }
+
+            if (AppSettings.IsStreamingEnabled && !file.Remote.IsUploadingActive)
+            {
+                UpdatePlayback(message, audio, file);
+            }
+        }
+
+        private void UpdatePlayback(MessageViewModel message, Audio audio, File file)
+        {
+            if (message.AreTheSame(LifetimeService.Current.Playback.CurrentItem))
+            {
+                if (LifetimeService.Current.Playback.PlaybackState == PlaybackState.Paused)
+                {
+                    Button.SetGlyph(file.Id, MessageContentState.Play);
+                }
+                else
+                {
+                    Button.SetGlyph(file.Id, MessageContentState.Pause);
+                }
+
+                DownloadPanel.Visibility = Visibility.Collapsed;
+
+                UpdatePosition(LifetimeService.Current.Playback.Position, LifetimeService.Current.Playback.Duration);
+
+                if (IsConnected)
+                {
+                    LifetimeService.Current.Playback.StateChanged += OnPlaybackStateChanged;
+                    LifetimeService.Current.Playback.PositionChanged += OnPositionChanged;
+                }
+            }
+            else
+            {
+                Button.SetGlyph(file.Id, MessageContentState.Play);
+                Button.Progress = 1;
+
+                if (file.GetFileState(message) == MessageContentState.Download)
+                {
+                    Subtitle.Text = audio.GetDuration() + " - " + FileSizeConverter.Convert(Math.Max(file.Size, file.ExpectedSize));
+                }
+                else
+                {
+                    Subtitle.Text = audio.GetDuration();
+                }
+            }
+
+            Button.Progress = 1;
+        }
+
+        public void Recycle()
+        {
+            LifetimeService.Current.Playback.SourceChanged -= OnPlaybackStateChanged;
+            LifetimeService.Current.Playback.StateChanged -= OnPlaybackStateChanged;
+            LifetimeService.Current.Playback.PositionChanged -= OnPositionChanged;
+
+            _message = null;
+
+            UpdateManager.Unsubscribe(this, ref _fileToken);
+
+            if (_templateApplied)
+            {
+                Button.RecycleThumbnail();
+            }
+        }
+
+        public float ContentEnd()
+        {
+            if (!_templateApplied)
+            {
+                return -1;
+            }
+
+            return (float)(Icon.DesiredSize.Width + Subtitle.DesiredSize.Width);
+        }
+
+        public bool IsValid(MessageContent content, bool primary)
+        {
+            return content switch
+            {
+                MessageAudio => true,
+                MessageText text when text.LinkPreview != null && !primary => text.LinkPreview.Type is LinkPreviewTypeAudio or LinkPreviewTypeEmbeddedAudioPlayer { Audio: not null },
+                _ => false,
+            };
+        }
+
+        private Audio GetContent(MessageViewModel message)
+        {
+            if (message?.Delegate == null)
+            {
+                return null;
+            }
+
+            var content = message.Content;
+            switch (content)
+            {
+                case MessageAudio audio:
+                    return audio.Audio;
+                case MessageText text:
+                    {
+                        if (text.LinkPreview?.Type is LinkPreviewTypeAudio previewAudio)
+                        {
+                            return previewAudio.Audio;
+                        }
+                        else if (text.LinkPreview?.Type is LinkPreviewTypeEmbeddedAudioPlayer embeddedAudioPlayer)
+                        {
+                            return embeddedAudioPlayer.Audio;
+                        }
+
+                        break;
+                    }
+            }
+
+            return null;
+        }
+
+        private void Button_Click(object sender, RoutedEventArgs e)
+        {
+            if (AppSettings.IsStreamingEnabled)
+            {
+
+            }
+            else
+            {
+                Download_Click(null, null);
+                return;
+            }
+
+            var audio = GetContent(_message);
+            if (audio == null)
+            {
+                return;
+            }
+
+            var file = audio.AudioValue;
+            if (file.Remote.IsUploadingActive || _message.SendingState is MessageSendingStateFailed)
+            {
+                if (_message.SendingState is MessageSendingStateFailed or MessageSendingStatePending)
+                {
+                    _message.ClientService.Send(new DeleteMessages(_message.ChatId, new[] { _message.Id }, true));
+                }
+                else
+                {
+                    _message.ClientService.Send(new CancelPreliminaryUploadFile(file.Id));
+                }
+            }
+            else if (_message.AreTheSame(LifetimeService.Current.Playback.CurrentItem))
+            {
+                if (LifetimeService.Current.Playback.PlaybackState == PlaybackState.Paused)
+                {
+                    LifetimeService.Current.Playback.Play();
+                }
+                else
+                {
+                    LifetimeService.Current.Playback.Pause();
+                }
+            }
+            else
+            {
+                _message.Delegate.PlayMessage(_message);
+            }
+        }
+
+        private void Button_DragStarting(UIElement sender, DragStartingEventArgs args)
+        {
+            MessageHelper.DragStarting(sender, _message, args);
+        }
+
+        private void Download_Click(object sender, RoutedEventArgs e)
+        {
+            var audio = GetContent(_message);
+            if (audio == null)
+            {
+                return;
+            }
+
+            var file = audio.AudioValue;
+            var state = file.GetFileState(_message);
+
+            if (state == MessageContentState.Downloading)
+            {
+                _message.ClientService.CancelDownloadFile(file);
+            }
+            else if (state == MessageContentState.Uploading)
+            {
+                if (_message.SendingState is MessageSendingStateFailed or MessageSendingStatePending)
+                {
+                    _message.ClientService.Send(new DeleteMessages(_message.ChatId, new[] { _message.Id }, true));
+                }
+                else
+                {
+                    _message.ClientService.Send(new CancelPreliminaryUploadFile(file.Id));
+                }
+            }
+            else if (state == MessageContentState.Download)
+            {
+                if (_message.CanBeAddedToDownloads)
+                {
+                    _message.ClientService.AddFileToDownloads(file, _message.ChatId, _message.Id);
+                }
+                else
+                {
+                    _message.ClientService.DownloadFile(file.Id, 30);
+                }
+            }
+            else
+            {
+                if (_message.AreTheSame(LifetimeService.Current.Playback.CurrentItem))
+                {
+                    if (LifetimeService.Current.Playback.PlaybackState == PlaybackState.Paused)
+                    {
+                        LifetimeService.Current.Playback.Play();
+                    }
+                    else
+                    {
+                        LifetimeService.Current.Playback.Pause();
+                    }
+                }
+                else
+                {
+                    _message.Delegate.PlayMessage(_message);
+                }
+            }
+        }
+    }
+}

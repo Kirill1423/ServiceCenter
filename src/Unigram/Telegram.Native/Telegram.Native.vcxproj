@@ -1,0 +1,1810 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Which app this component is built for. The UWP app hands it Windows.UI types and the WinUI 3
+       app Microsoft.UI ones, which share their names and nothing else, so each gets a build of its
+       own: a desktop component against the Windows App SDK for Telegram.WinUI.slnx, the app
+       container one for every other solution. First, because the imports below depend on it. -->
+  <PropertyGroup>
+    <TelegramWinUI Condition="'$(TelegramWinUI)' == '' And '$(SolutionName)' == 'Telegram.WinUI'">true</TelegramWinUI>
+  </PropertyGroup>
+  <Import Project="..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.props" Condition="Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.props')" />
+  <Import Project="..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.props" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.props')" />
+  <Import Project="..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props')" />
+  <Import Project="..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.props" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.props')" />
+  <Import Project="..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.props" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.props')" />
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{1b521e77-46bd-4d60-89f6-d68e9bb9abff}</ProjectGuid>
+    <Keyword>WindowsRuntimeComponent</Keyword>
+    <RootNamespace>Telegram.Native</RootNamespace>
+    <DefaultLanguage>en</DefaultLanguage>
+    <MinimumVisualStudioVersion>14.0</MinimumVisualStudioVersion>
+    <AppContainerApplication Condition="'$(TelegramWinUI)' != 'true'">true</AppContainerApplication>
+    <ApplicationType Condition="'$(TelegramWinUI)' != 'true'">Windows Store</ApplicationType>
+    <!-- The SDK the apps target, not "10.0", the newest installed: a winmd from a newer SDK is
+         rejected by the app's reference (MSB3851), and the DLL is then never copied. -->
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.18362.0</WindowsTargetPlatformMinVersion>
+    <ApplicationTypeRevision Condition="'$(TelegramWinUI)' != 'true'">10.0</ApplicationTypeRevision>
+    <ProjectName>Telegram.Native</ProjectName>
+    <CppWinRTNamespaceMergeDepth>2</CppWinRTNamespaceMergeDepth>
+    <CppWinRTUsePrefixes>false</CppWinRTUsePrefixes>
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+  </PropertyGroup>
+  <!-- The vcpkg dependencies are the same for both: a desktop binary links the UWP triplet's
+       libraries without trouble. -->
+  <PropertyGroup Condition="'$(TelegramWinUI)' == 'true'">
+    <!-- Apart from the UWP build's: the two differ in nearly every input. -->
+    <IntDir>$(Platform)\$(Configuration)\WinUI\</IntDir>
+    <WindowsAppSDKVerifyTransitiveDependencies>false</WindowsAppSDKVerifyTransitiveDependencies>
+    <WindowsAppSDKMLVerifyTransitiveDependencies>false</WindowsAppSDKMLVerifyTransitiveDependencies>
+    <!-- The WebView2 package hands its winmd to cppwinrt only when it believes the project
+         wants WinRT, which it works out from TargetPlatformIdentifier being UAP or from the
+         Windows App SDK arriving as a PackageReference. Neither is true of a desktop C++
+         project that takes the SDK through packages.config, so it is said outright - without
+         it cppwinrt stops at 'Type Microsoft.Web.WebView2.Core.CoreWebView2 could not be
+         found', which is a Microsoft.UI.Xaml signature rather than anything of ours. -->
+    <WebView2UseWinRT>true</WebView2UseWinRT>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>avcodec.lib;avformat.lib;avutil.lib;swscale.lib;xaudio2.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <!-- The UWP project system defined UNICODE for us; a desktop configuration does not, and
+         libtextclassifier's mmap.cc then hands an ANSI LPTSTR to a wide-char function. -->
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <!-- The UWP project system defined UNICODE for us; a desktop configuration does not, and
+         libtextclassifier's mmap.cc then hands an ANSI LPTSTR to a wide-char function. -->
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <PlatformToolset>v145</PlatformToolset>
+    <!-- The UWP project system defined UNICODE for us; a desktop configuration does not, and
+         libtextclassifier's mmap.cc then hands an ANSI LPTSTR to a wide-char function. -->
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <PlatformToolset>v145</PlatformToolset>
+    <!-- The UWP project system defined UNICODE for us; a desktop configuration does not, and
+         libtextclassifier's mmap.cc then hands an ANSI LPTSTR to a wide-char function. -->
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">
+    <GenerateManifest>false</GenerateManifest>
+    <MappedPlatform>ARM64\Debug</MappedPlatform>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <GenerateManifest>false</GenerateManifest>
+    <MappedPlatform>x64\Debug</MappedPlatform>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">
+    <GenerateManifest>false</GenerateManifest>
+    <MappedPlatform>ARM64\Release</MappedPlatform>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <GenerateManifest>false</GenerateManifest>
+    <MappedPlatform>x64\Release</MappedPlatform>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PreprocessorDefinitions>_WINRT_DLL;LOT_BUILD;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;SAFTM_COMPACT_LOGGING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+      <DisableSpecificWarnings>28204;4251;4068</DisableSpecificWarnings>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\MicroTeX\src;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\libprisma;..\Libraries\libprisma;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <ObjectFileName>$(IntDir)%(Directory)</ObjectFileName>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
+      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dxguid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>Mfplat.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <ModuleDefinitionFile>Telegram.Native.def</ModuleDefinitionFile>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PreprocessorDefinitions>_WINRT_DLL;LOT_BUILD;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;SAFTM_COMPACT_LOGGING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+      <DisableSpecificWarnings>28204;4251;4068</DisableSpecificWarnings>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\MicroTeX\src;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\libprisma;..\Libraries\libprisma;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <ObjectFileName>$(IntDir)%(Directory)</ObjectFileName>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
+      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dxguid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>Mfplat.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <ModuleDefinitionFile>Telegram.Native.def</ModuleDefinitionFile>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PreprocessorDefinitions>_WINRT_DLL;LOT_BUILD;NOMINMAX;NDEBUG;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;SAFTM_COMPACT_LOGGING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+      <DisableSpecificWarnings>28204;4251;4068</DisableSpecificWarnings>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\MicroTeX\src;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\libprisma;..\Libraries\libprisma;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <ObjectFileName>$(IntDir)%(Directory)</ObjectFileName>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
+      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dxguid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>Mfplat.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <ModuleDefinitionFile>Telegram.Native.def</ModuleDefinitionFile>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PreprocessorDefinitions>_WINRT_DLL;LOT_BUILD;NOMINMAX;NDEBUG;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;SAFTM_COMPACT_LOGGING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+      <DisableSpecificWarnings>28204;4251;4068</DisableSpecificWarnings>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\MicroTeX\src;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\libprisma;..\Libraries\libprisma;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <ObjectFileName>$(IntDir)%(Directory)</ObjectFileName>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
+      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dxguid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>Mfplat.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <ModuleDefinitionFile>Telegram.Native.def</ModuleDefinitionFile>
+    </Link>
+  </ItemDefinitionGroup>
+  <!-- What the IDL names as UIComposition and UIXaml, the counterpart of UIFlavor.h. -->
+  <ItemDefinitionGroup Condition="'$(TelegramWinUI)' != 'true'">
+    <Midl>
+      <PreprocessorDefinitions>UIComposition=Windows.UI.Composition;UIXaml=Windows.UI.Xaml;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </Midl>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(TelegramWinUI)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>WINUI3;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Midl>
+      <PreprocessorDefinitions>WINUI3;UIComposition=Microsoft.UI.Composition;UIXaml=Microsoft.UI.Xaml;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </Midl>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="..\Libraries\Detours\src\detours.h" />
+    <ClInclude Include="..\Libraries\Detours\src\detver.h" />
+    <ClInclude Include="..\Libraries\Detours\src\missingimports.h" />
+    <ClInclude Include="..\Libraries\libprisma\libprisma\Highlight.h" />
+    <ClInclude Include="..\Libraries\libprisma\libprisma\LanguageTree.h" />
+    <ClInclude Include="..\Libraries\libprisma\libprisma\SyntaxHighlighter.h" />
+    <ClInclude Include="..\Libraries\libprisma\libprisma\TokenList.h" />
+    <ClInclude Include="..\Libraries\libprisma\libprisma\UnicodeEscapes.h" />
+    <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv.h" />
+    <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv_cpu.h" />
+    <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv_csp.h" />
+    <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv_dsp.h" />
+    <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv_gamma.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dec\alphai_dec.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dec\common_dec.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dec\vp8i_dec.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dec\vp8li_dec.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dec\vp8_dec.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dec\webpi_dec.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\common_sse2.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\common_sse41.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\cpu.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\dsp.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\lossless.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\lossless_common.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\mips_macro.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\msa_macro.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\neon.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\quant.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\dsp\yuv.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\bit_reader_inl_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\bit_reader_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\bit_writer_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\color_cache_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\endian_inl_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\filters_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\huffman_encode_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\huffman_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\quant_levels_dec_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\quant_levels_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\random_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\rescaler_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\thread_utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\utils\utils.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\webp\decode.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\webp\demux.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\webp\encode.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\webp\format_constants.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\webp\mux.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\webp\mux_types.h" />
+    <ClInclude Include="..\Libraries\libwebp\src\webp\types.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_basic.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_char.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_impl.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_matrix.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_row.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_space.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\box\box.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\box\box_factory.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\box\box_group.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\box\box_single.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\common.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\config.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\core\core.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\core\formula.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\core\glue.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\core\macro.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\core\macro_impl.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\core\parser.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\alphabet.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\fonts.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\font_basic.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\font_info.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\font_reg.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\symbol_reg.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\tex_font.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\graphic\graphic.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\graphic\graphic_basic.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\latex.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\render.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\res\font_def.res.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\res\reg\builtin_font_reg.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\res\reg\builtin_syms_reg.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\res\symbol_def.res.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\utils\dict_tree.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\utils\enums.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\utils\exceptions.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\utils\indexed_arr.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\utils\log.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\utils\nums.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\utils\string_utils.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\utils\utf.h" />
+    <ClInclude Include="..\Libraries\MicroTeX\src\utils\utils.h" />
+    <ClInclude Include="Controls\AnimatedImageBase.h">
+      <DependentUpon>Controls\AnimatedImageBase.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="AnimationEffects.h">
+      <DependentUpon>AnimationEffects.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="AudioPitchEffect.h">
+      <DependentUpon>AudioPitchEffect.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="BufferSurface.h">
+      <DependentUpon>BufferSurface.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Cache\FrameCacheFormat.h" />
+    <ClInclude Include="Cache\FrameCacheService.h" />
+    <ClInclude Include="Cache\FrameCacheReader.h" />
+    <ClInclude Include="Cache\FrameCacheWriter.h" />
+    <ClInclude Include="Cache\FrameCodec.h" />
+    <ClInclude Include="Cache\FrameProducer.h" />
+    <ClInclude Include="LottieAnimation.h">
+      <DependentUpon>LottieAnimation.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="LottieStringUtils.h" />
+    <ClInclude Include="TlottieFrameProducer.h" />
+    <ClInclude Include="VideoFrameProducer.h" />
+    <ClInclude Include="CachedVideoAnimation.h">
+      <DependentUpon>CachedVideoAnimation.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="Composition\CompositionDevice.h">
+      <DependentUpon>Composition\CompositionDevice.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Composition\DirectRectangleClip2.h" />
+    <ClInclude Include="Graphics\DiamondScene.h" />
+    <ClInclude Include="Graphics\IconMotion.h" />
+    <ClInclude Include="Graphics\IconScene.h" />
+    <ClInclude Include="Graphics\Scene3D.h" />
+    <ClInclude Include="Graphics\Scene3DDevice.h" />
+    <ClInclude Include="Graphics\Scene3DPanel.h">
+      <DependentUpon>Graphics\Scene3DPanel.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Graphics\Scene3DRenderer.h" />
+    <ClInclude Include="Graphics\StickerCurlEffect.h" />
+    <ClInclude Include="Graphics\StickerCurlSurface.h">
+      <DependentUpon>Graphics\StickerCurlSurface.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Graphics\WalletCardEffect.h" />
+    <ClInclude Include="Graphics\WalletCardSurface.h">
+      <DependentUpon>Graphics\WalletCardSurface.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Text\CoreTextEditContext.h" Condition="'$(TelegramWinUI)' == 'true'">
+      <DependentUpon>Text\CoreTextEditContext.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Graphics\WalletCardTextures.h" />
+    <ClInclude Include="Composition\DwmThumbnail.h" />
+    <ClInclude Include="Composition\WindowVisual.h" />
+    <ClInclude Include="Controls\ControlEx.h">
+      <DependentUpon>Controls\ControlEx.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="AppModelPaths.h" />
+    <ClInclude Include="UIFlavor.h" />
+    <ClInclude Include="DebugUtils.h" />
+    <ClInclude Include="FatalError.h">
+      <DependentUpon>FatalError.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="FileStreamFromApp.h">
+      <DependentUpon>FileStreamFromApp.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="ChatBackgroundPattern.h">
+      <DependentUpon>ChatBackgroundPattern.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="Controls\FrameworkElementEx.h" />
+    <ClInclude Include="Controls\FormattedTextBlockBase.h">
+      <DependentUpon>Controls\FormattedTextBlockBase.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="Controls\DirectTextBlockBase.h">
+      <DependentUpon>Controls\DirectTextBlockBase.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="FrameSurface.h">
+      <DependentUpon>FrameSurface.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="FreeformGradientSurface.h">
+      <DependentUpon>FreeformGradientSurface.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="GarbageCollectionMonitor.h" Condition="'$(AppContainerApplication)' == 'true'">
+      <DependentUpon>GarbageCollectionMonitor.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="graphic_dwrite.h" />
+    <ClInclude Include="Helpers\BlurHelper.h" />
+    <ClInclude Include="Helpers\COMHelper.h" />
+    <ClInclude Include="Helpers\DebugHelper.h" />
+    <ClInclude Include="Helpers\FileHelper.h" />
+    <ClInclude Include="Helpers\LibraryHelper.h" />
+    <ClInclude Include="Helpers\StringHelper.h" />
+    <ClInclude Include="Highlight\SyntaxLanguage.h" />
+    <ClInclude Include="Highlight\SyntaxToken.h" />
+    <ClInclude Include="Highlight\TextToken.h" />
+    <ClInclude Include="HttpProxyWatcher.h">
+      <DependentUpon>HttpProxyWatcher.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="InternalsRT\CoreWindowHelpers.h" />
+    <ClInclude Include="LanguageIdentification.h">
+      <DependentUpon>LanguageIdentification.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="LokiRng.h">
+      <DependentUpon>LokiRng.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="Media\AsyncMediaPlayer.h" />
+    <ClInclude Include="Media\AsyncMediaPlayerBufferingEventArgs.h" />
+    <ClInclude Include="Media\AsyncMediaPlayerDurationChangedEventArgs.h" />
+    <ClInclude Include="Media\AsyncMediaPlayerOptions.h" />
+    <ClInclude Include="Media\AsyncMediaPlayerPositionChangedEventArgs.h" />
+    <ClInclude Include="Media\AsyncMediaPlayerStateChangedEventArgs.h" />
+    <ClInclude Include="Media\AsyncMediaPlayerStreamSelectedEventArgs.h" />
+    <ClInclude Include="Media\AsyncMediaPlayerSwapChain.h" />
+    <ClInclude Include="Media\MediaAudioRenderer.h" />
+    <ClInclude Include="Media\MediaEngine.h" />
+    <ClInclude Include="Media\MediaEngineCommon.h" />
+    <ClInclude Include="Media\MediaEngineSources.h" />
+    <ClInclude Include="Media\MediaPlaylist.h" />
+    <ClInclude Include="Media\MediaPreloader.h" />
+    <ClInclude Include="Media\MediaVideoRenderer.h" />
+    <ClInclude Include="Media\SoundPlayer.h" />
+    <ClInclude Include="Media\H264Encoder.h" />
+    <ClInclude Include="Media\VideoTranscoder.h" />
+    <ClInclude Include="Media\VideoTranscoderLayer.h" />
+    <ClInclude Include="Media\VideoTranscoderOptions.h" />
+    <ClInclude Include="MessageBubbleNineGrid.h">
+      <DependentUpon>MessageBubbleNineGrid.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="NativeUtils.h">
+      <DependentUpon>NativeUtils.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="TextHost.h">
+      <DependentUpon>TextHost.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="AI\TextRecognizer.h">
+      <DependentUpon>AI\TextRecognizer.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="AI\TextRecognizerDefault.h" />
+    <ClInclude Include="AI\TextRecognizerOne.h" />
+    <ClInclude Include="AI\RecognizedLine.h">
+      <DependentUpon>AI\RecognizedLine.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="AI\RecognizedText.h">
+      <DependentUpon>AI\RecognizedText.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="AI\RecognizedWord.h">
+      <DependentUpon>AI\RecognizedWord.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="Opus\OpusOutput.h">
+      <DependentUpon>Opus\OpusOutput.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="ParticlesAnimation.h">
+      <DependentUpon>ParticlesAnimation.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="Direct2DDevice.h">
+      <DependentUpon>Direct2DDevice.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="QrBuffer.h">
+      <DependentUpon>QrBuffer.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="QR\BitBuffer.hpp" />
+    <ClInclude Include="QR\QrCode.hpp" />
+    <ClInclude Include="QR\QrSegment.hpp" />
+    <ClInclude Include="RichMathSurface.h">
+      <DependentUpon>RichMathSurface.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="ScreenshotManager.h" Condition="'$(AppContainerApplication)' == 'true'">
+      <DependentUpon>ScreenshotManager.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="SpellChecker.h">
+      <DependentUpon>SpellChecker.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="StringUtils.h" />
+    <ClInclude Include="SurfaceImage.h">
+      <DependentUpon>SurfaceImage.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="SVG\nanosvg.h" />
+    <ClInclude Include="Helpers\MathHelper.h" />
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="TelegramWebviewProxy.h" />
+    <ClInclude Include="DirectTextLayout.h">
+      <DependentUpon>DirectTextLayout.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="EditableTextLayout.h" />
+    <ClInclude Include="TextFormat.h">
+      <DependentUpon>TextFormat.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+    <ClInclude Include="VideoAnimation.h">
+      <DependentUpon>VideoAnimation.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="VideoAnimationStreamSource.h">
+      <DependentUpon>VideoAnimationStreamSource.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\embedding-feature-extractor.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\embedding-feature-interface.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\embedding-network-params.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\embedding-network.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\fel\feature-descriptors.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\fel\feature-extractor.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\fel\feature-types.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\fel\fel-parser.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\fel\task-context.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\fel\workspace.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\file\file-utils.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\file\mmap.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\flatbuffers\embedding-network-params-from-flatbuffer.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\flatbuffers\embedding-network_generated.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\flatbuffers\model-utils.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\flatbuffers\model_generated.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\attributes.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\casts.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\compact-logging-levels.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\compact-logging-raw.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\compact-logging.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\endian.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\float16.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\integral-types.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\logging.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\macros.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_strings\numbers.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_strings\str-cat.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_strings\str-split.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\lite_strings\stringpiece.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\math\algorithm.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\math\checksum.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\math\fastexp.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\math\hash.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\math\softmax.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\registry.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\stl-util.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\common\utf8.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\custom-tokenizer.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\fb_model\lang-id-from-fb.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\fb_model\model-provider-from-fb.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\features\char-ngram-feature.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\features\light-sentence-features.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\features\relevant-script-feature.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\lang-id-wrapper.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\lang-id.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\light-sentence.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\model-provider.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\script\approx-script-data.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\script\approx-script.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\script\script-detector.h" />
+    <ClInclude Include="..\Libraries\libtextclassifier\lang_id\script\tiny-script-detector.h" />
+    <ClInclude Include="..\Libraries\libutf\runetypebody.h" />
+    <ClInclude Include="..\Libraries\libutf\utf.h" />
+    <ClInclude Include="..\Libraries\libutf\utfdef.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\Libraries\Detours\src\creatwth.cpp" Condition="'$(AppContainerApplication)' == 'true'">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\Detours\src\detours.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\Detours\src\disasm.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\Detours\src\disolarm.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\Detours\src\disolarm64.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\Detours\src\disolia64.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\Detours\src\disolx64.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\Detours\src\disolx86.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\Detours\src\image.cpp" Condition="'$(AppContainerApplication)' == 'true'">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\Detours\src\modules.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libprisma\libprisma\Highlight.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libprisma\libprisma\LanguageTree.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libprisma\libprisma\SyntaxHighlighter.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libprisma\libprisma\TokenList.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\embedding-feature-extractor.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\embedding-network-params.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\embedding-network.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\fel\feature-descriptors.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\fel\feature-extractor.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\fel\fel-parser.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\fel\task-context.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\fel\workspace.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\file\file-utils.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\file\mmap.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\flatbuffers\embedding-network-params-from-flatbuffer.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\flatbuffers\model-utils.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\compact-logging-raw.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\lite_base\compact-logging.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\lite_strings\numbers.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\lite_strings\str-split.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\math\checksum.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\math\fastexp.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\math\hash.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\math\softmax.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\utf8.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\custom-tokenizer.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\fb_model\lang-id-from-fb.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\fb_model\model-provider-from-fb.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\features\char-ngram-feature.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\features\light-sentence-features.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\features\relevant-script-feature.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\lang-id-wrapper.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\lang-id.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\script\approx-script-data.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\script\approx-script.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\script\script-detector.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libtextclassifier\lang_id\script\tiny-script-detector.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\rune.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrcat.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrchr.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrcmp.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrcpy.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrdup.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrecpy.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrlen.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrncat.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrncmp.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrncpy.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrrchr.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runestrstr.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\runetype.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\utfecpy.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\utflen.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\utfnlen.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\utfrrune.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\utfrune.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libutf\utfutf.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\sharpyuv\sharpyuv.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\sharpyuv\sharpyuv_cpu.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\sharpyuv\sharpyuv_csp.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\sharpyuv\sharpyuv_dsp.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\sharpyuv\sharpyuv_gamma.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\sharpyuv\sharpyuv_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\sharpyuv\sharpyuv_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\alpha_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\buffer_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\frame_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\idec_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\io_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\quant_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\tree_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\vp8l_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\vp8_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dec\webp_dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\demux\anim_decode.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\demux\demux.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\alpha_processing.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\alpha_processing_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\alpha_processing_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\alpha_processing_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\alpha_processing_sse41.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\cost.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\cost_mips32.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\cost_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\cost_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\cost_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\cpu.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\dec.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\dec_clip_tables.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\dec_mips32.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\dec_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\dec_msa.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\dec_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\dec_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\dec_sse41.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\enc.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\enc_mips32.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\enc_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\enc_msa.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\enc_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\enc_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\enc_sse41.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\filters.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\filters_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\filters_msa.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\filters_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\filters_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_enc.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_enc_mips32.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_enc_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_enc_msa.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_enc_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_enc_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_enc_sse41.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_msa.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\lossless_sse41.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\rescaler.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\rescaler_mips32.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\rescaler_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\rescaler_msa.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\rescaler_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\rescaler_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\ssim.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\ssim_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\upsampling.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\upsampling_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\upsampling_msa.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\upsampling_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\upsampling_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\upsampling_sse41.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\yuv.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\yuv_mips32.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\yuv_mips_dsp_r2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\yuv_neon.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\yuv_sse2.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\dsp\yuv_sse41.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\bit_reader_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\bit_writer_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\color_cache_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\filters_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\huffman_encode_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\huffman_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\quant_levels_dec_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\quant_levels_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\random_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\rescaler_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\thread_utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\libwebp\src\utils\utils.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_basic.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_char.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_impl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_matrix.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_row.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_space.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\atom\colors_def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\atom\unit_conversion.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\box\box.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\box\box_factory.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\box\box_group.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\box\box_single.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\core\core.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\core\formula.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\core\formula_def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\core\glue.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\core\localized_num.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\core\macro.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\core\macro_def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\core\macro_impl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\core\parser.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\alphabet.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\fonts.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\font_basic.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\font_info.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\latex.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\render.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\formula_mappings.res.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\symbol_mapping.res.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\tex_param.res.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\tex_symbols.res.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\bi10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\bx10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmbsy10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmbx10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmbxti10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmex10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmi10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmi10_unchanged.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmib10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmib10_unchanged.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmr10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmss10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmssbx10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmssi10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmsy10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmti10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmti10_unchanged.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmtt10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\dsrom10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\eufb10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\eufm10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\i10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\moustache.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\msam10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\msbm10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\r10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\r10_unchanged.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\rsfs10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\sb10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\sbi10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\si10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\special.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\ss10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\stmary10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\tt10.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\reg\builtin_font_reg.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\reg\builtin_syms_reg.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\amsfonts.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\amssymb.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\base.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\stmaryrd.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\symspecial.def.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\utils\string_utils.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\utils\utf.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Libraries\MicroTeX\src\utils\utils.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Controls\AnimatedImageBase.cpp">
+      <DependentUpon>Controls\AnimatedImageBase.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="AnimationEffects.cpp">
+      <DependentUpon>AnimationEffects.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="Composition\DirectRectangleClip2.cpp" />
+    <ClCompile Include="Graphics\DiamondScene.cpp" />
+    <ClCompile Include="Graphics\IconMotion.cpp" />
+    <ClCompile Include="Graphics\IconScene.cpp" />
+    <ClCompile Include="Graphics\Scene3DDevice.cpp" />
+    <ClCompile Include="Graphics\Scene3DPanel.cpp">
+      <DependentUpon>Graphics\Scene3DPanel.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="Graphics\Scene3DRenderer.cpp" />
+    <ClCompile Include="Graphics\StickerCurlEffect.cpp" />
+    <ClCompile Include="Graphics\StickerCurlSurface.cpp">
+      <DependentUpon>Graphics\StickerCurlSurface.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Graphics\WalletCardEffect.cpp" />
+    <ClCompile Include="Graphics\WalletCardSurface.cpp">
+      <DependentUpon>Graphics\WalletCardSurface.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Text\CoreTextEditContext.cpp" Condition="'$(TelegramWinUI)' == 'true'">
+      <DependentUpon>Text\CoreTextEditContext.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Graphics\WalletCardTextures.cpp" />
+    <ClCompile Include="Composition\WindowVisual.cpp" />
+    <ClCompile Include="Controls\ControlEx.cpp">
+      <DependentUpon>Controls\ControlEx.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="FatalError.cpp">
+      <DependentUpon>FatalError.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="FileStreamFromApp.cpp">
+      <DependentUpon>FileStreamFromApp.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="ChatBackgroundPattern.cpp">
+      <DependentUpon>ChatBackgroundPattern.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="Controls\FormattedTextBlockBase.cpp">
+      <DependentUpon>Controls\FormattedTextBlockBase.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="Controls\DirectTextBlockBase.cpp">
+      <DependentUpon>Controls\DirectTextBlockBase.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="FrameSurface.cpp">
+      <DependentUpon>FrameSurface.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="FreeformGradientSurface.cpp">
+      <DependentUpon>FreeformGradientSurface.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="GarbageCollectionMonitor.cpp" Condition="'$(AppContainerApplication)' == 'true'">
+      <DependentUpon>GarbageCollectionMonitor.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="graphic_dwrite.cpp" />
+    <ClCompile Include="Highlight\SyntaxLanguage.cpp" />
+    <ClCompile Include="Highlight\SyntaxToken.cpp" />
+    <ClCompile Include="Highlight\TextToken.cpp" />
+    <ClCompile Include="InternalsRT\CoreWindowHelpers.cpp" />
+    <ClCompile Include="LokiRng.cpp">
+      <DependentUpon>LokiRng.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="AI\TextRecognizer.cpp">
+      <DependentUpon>AI\TextRecognizer.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="AI\TextRecognizerDefault.cpp" />
+    <ClCompile Include="AI\RecognizedLine.cpp">
+      <DependentUpon>AI\RecognizedLine.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="AI\RecognizedText.cpp">
+      <DependentUpon>AI\RecognizedText.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="AI\RecognizedWord.cpp">
+      <DependentUpon>AI\RecognizedWord.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="Media\AsyncMediaPlayer.cpp" />
+    <ClCompile Include="Media\AsyncMediaPlayerBufferingEventArgs.cpp" />
+    <ClCompile Include="Media\AsyncMediaPlayerDurationChangedEventArgs.cpp" />
+    <ClCompile Include="Media\AsyncMediaPlayerOptions.cpp" />
+    <ClCompile Include="Media\AsyncMediaPlayerPositionChangedEventArgs.cpp" />
+    <ClCompile Include="Media\AsyncMediaPlayerStateChangedEventArgs.cpp" />
+    <ClCompile Include="Media\AsyncMediaPlayerStreamSelectedEventArgs.cpp" />
+    <ClCompile Include="Media\AsyncMediaPlayerSwapChain.cpp" />
+    <ClCompile Include="Media\MediaAudioRenderer.cpp" />
+    <ClCompile Include="Media\MediaEngine.cpp" />
+    <ClCompile Include="Media\MediaPlaylist.cpp" />
+    <ClCompile Include="Media\MediaPreloader.cpp" />
+    <ClCompile Include="Media\MediaVideoRenderer.cpp" />
+    <ClCompile Include="Media\SoundPlayer.cpp" />
+    <ClCompile Include="Media\H264Encoder.cpp" />
+    <ClCompile Include="Media\VideoTranscoder.cpp" />
+    <ClCompile Include="Media\VideoTranscoderLayer.cpp" />
+    <ClCompile Include="Media\VideoTranscoderOptions.cpp" />
+    <ClCompile Include="MessageBubbleNineGrid.cpp">
+      <DependentUpon>MessageBubbleNineGrid.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="ParticlesAnimation.cpp">
+      <DependentUpon>ParticlesAnimation.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="RichMathSurface.cpp">
+      <DependentUpon>RichMathSurface.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="SurfaceImage.cpp">
+      <DependentUpon>SurfaceImage.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="DirectTextLayout.cpp">
+      <DependentUpon>DirectTextLayout.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="EditableTextLayout.cpp" />
+    <ClCompile Include="TextFormat.cpp">
+      <DependentUpon>TextFormat.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="VideoAnimationStreamSource.cpp">
+      <DependentUpon>VideoAnimationStreamSource.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="AudioPitchEffect.cpp">
+      <DependentUpon>AudioPitchEffect.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="BufferSurface.cpp">
+      <DependentUpon>BufferSurface.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="LottieAnimation.cpp">
+      <DependentUpon>LottieAnimation.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Cache\FrameCacheReader.cpp" />
+    <ClCompile Include="Cache\FrameCacheService.cpp" />
+    <ClCompile Include="Cache\FrameCacheWriter.cpp" />
+    <ClCompile Include="CachedVideoAnimation.cpp">
+      <DependentUpon>CachedVideoAnimation.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="Composition\CompositionDevice.cpp">
+      <DependentUpon>Composition\CompositionDevice.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="dllmain.cpp" />
+    <!-- $(GeneratedFilesDir), not the literal path: the app container props put it in the project
+         folder, but a desktop build gets CppWinRT's default, $(IntDir)Generated Files\. -->
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
+    <ClCompile Include="Helpers\LibraryHelper.cpp" />
+    <ClCompile Include="HttpProxyWatcher.cpp">
+      <DependentUpon>HttpProxyWatcher.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="LanguageIdentification.cpp">
+      <DependentUpon>LanguageIdentification.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="NativeUtils.cpp">
+      <DependentUpon>NativeUtils.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="TextHost.cpp">
+      <DependentUpon>TextHost.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Opus\OpusOutput.cpp">
+      <DependentUpon>Opus\OpusOutput.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Direct2DDevice.cpp">
+      <DependentUpon>Direct2DDevice.idl</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="QrBuffer.cpp">
+      <DependentUpon>QrBuffer.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="Qr\BitBuffer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Qr\QrCode.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Qr\QrSegment.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="ScreenshotManager.cpp" Condition="'$(AppContainerApplication)' == 'true'">
+      <DependentUpon>ScreenshotManager.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="SpellChecker.cpp">
+      <DependentUpon>SpellChecker.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
+    <ClCompile Include="SVG\nanosvg.cpp" />
+    <ClCompile Include="TelegramWebviewProxy.cpp" />
+    <ClCompile Include="VideoAnimation.cpp">
+      <DependentUpon>VideoAnimation.idl</DependentUpon>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <!--
+      Only a header comes out of these: the bytecode is compiled into the binary, so there is no
+      .cso to ship. The empty ObjectFileOutput is what says so, and it has to stay empty rather
+      than point somewhere tidy - MakeDirsForFxc marks that output DeploymentContent and gives it
+      a package path of MakeRelative($(TargetDir), ...), so any value outside the output
+      directory becomes a layout entry that climbs out of the package with ".." and makepri
+      fails the build with PRI175.
+    -->
+    <FxCompile Include="Graphics\Shaders\DiamondVertex.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>VS</EntryPointName>
+      <HeaderFileOutput>$(IntDir)DiamondVertex.h</HeaderFileOutput>
+      <VariableName>g_DiamondVertex</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Graphics\Shaders\DiamondPixel.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>PS</EntryPointName>
+      <HeaderFileOutput>$(IntDir)DiamondPixel.h</HeaderFileOutput>
+      <VariableName>g_DiamondPixel</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Graphics\Shaders\SparkleVertex.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>VS</EntryPointName>
+      <HeaderFileOutput>$(IntDir)SparkleVertex.h</HeaderFileOutput>
+      <VariableName>g_SparkleVertex</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Graphics\Shaders\SparklePixel.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>PS</EntryPointName>
+      <HeaderFileOutput>$(IntDir)SparklePixel.h</HeaderFileOutput>
+      <VariableName>g_SparklePixel</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Graphics\Shaders\CompositeVertex.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>VS</EntryPointName>
+      <HeaderFileOutput>$(IntDir)CompositeVertex.h</HeaderFileOutput>
+      <VariableName>g_CompositeVertex</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Graphics\Shaders\CompositePixel.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>PS</EntryPointName>
+      <HeaderFileOutput>$(IntDir)CompositePixel.h</HeaderFileOutput>
+      <VariableName>g_CompositePixel</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Graphics\Shaders\IconVertex.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>VS</EntryPointName>
+      <HeaderFileOutput>$(IntDir)IconVertex.h</HeaderFileOutput>
+      <VariableName>g_IconVertex</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Graphics\Shaders\StarPixel.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>StarPS</EntryPointName>
+      <HeaderFileOutput>$(IntDir)StarPixel.h</HeaderFileOutput>
+      <VariableName>g_StarPixel</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Graphics\Shaders\CoinPixel.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>CoinPS</EntryPointName>
+      <HeaderFileOutput>$(IntDir)CoinPixel.h</HeaderFileOutput>
+      <VariableName>g_CoinPixel</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <!-- Run by Direct2D as a custom effect, not by the 3D scenes: its inputs are Direct2D's, and
+         model 4.0 keeps it to what feature level 10 hardware runs. -->
+    <FxCompile Include="Graphics\Shaders\StickerCurl.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>4.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <HeaderFileOutput>$(IntDir)StickerCurlPixel.h</HeaderFileOutput>
+      <VariableName>g_StickerCurlPixel</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <!-- A Direct2D source effect too, at the same model for the same reason. -->
+    <FxCompile Include="Graphics\Shaders\WalletCard.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>4.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <HeaderFileOutput>$(IntDir)WalletCardPixel.h</HeaderFileOutput>
+      <VariableName>g_WalletCardPixel</VariableName>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <None Include="Graphics\Shaders\Diamond.hlsl" />
+    <None Include="Graphics\Shaders\Icon.hlsl" />
+    <None Include="Graphics\Shaders\Sparkle.hlsl" />
+    <None Include="Graphics\Shaders\Composite.hlsl" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+    <None Include="Telegram.Native.def" />
+  </ItemGroup>
+  <ItemGroup>
+    <Midl Include="Controls\AnimatedImageBase.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="AnimationEffects.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="AudioPitchEffect.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="BufferSurface.idl" />
+    <Midl Include="CachedVideoAnimation.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="Composition\CompositionDevice.idl" />
+    <Midl Include="Composition\DirectRectangleClip2.idl" />
+    <Midl Include="Composition\WindowVisual.idl" />
+    <Midl Include="Controls\ControlEx.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="FatalError.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="FileStreamFromApp.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="ChatBackgroundPattern.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="Controls\FormattedTextBlockBase.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="Controls\DirectTextBlockBase.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="FrameSurface.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="FreeformGradientSurface.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="GarbageCollectionMonitor.idl" Condition="'$(AppContainerApplication)' == 'true'">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="Highlight\SyntaxLanguage.idl" />
+    <Midl Include="Highlight\SyntaxToken.idl" />
+    <Midl Include="Highlight\TextToken.idl" />
+    <Midl Include="HttpProxyWatcher.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="LanguageIdentification.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="LokiRng.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="Media\AsyncMediaPlayer.idl" />
+    <Midl Include="Media\AsyncMediaPlayerBufferingEventArgs.idl" />
+    <Midl Include="Media\AsyncMediaPlayerDurationChangedEventArgs.idl" />
+    <Midl Include="Media\AsyncMediaPlayerOptions.idl" />
+    <Midl Include="Media\AsyncMediaPlayerPositionChangedEventArgs.idl" />
+    <Midl Include="Media\AsyncMediaPlayerStateChangedEventArgs.idl" />
+    <Midl Include="Media\AsyncMediaPlayerStreamSelectedEventArgs.idl" />
+    <Midl Include="Media\AsyncMediaPlayerSwapChain.idl" />
+    <Midl Include="Media\MediaPreloader.idl" />
+    <Midl Include="Media\SoundPlayer.idl" />
+    <Midl Include="Media\VideoTranscoder.idl" />
+    <Midl Include="Media\VideoTranscoderLayer.idl" />
+    <Midl Include="Media\VideoTranscoderOptions.idl" />
+    <Midl Include="MessageBubbleNineGrid.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="Graphics\Scene3DPanel.idl" />
+    <Midl Include="Graphics\StickerCurlSurface.idl" />
+    <Midl Include="Graphics\WalletCardSurface.idl" />
+    <Midl Include="Text\CoreTextEditContext.idl" Condition="'$(TelegramWinUI)' == 'true'" />
+    <Midl Include="NativeUtils.idl" />
+    <Midl Include="TextHost.idl" />
+    <Midl Include="AI\TextRecognizer.idl" />
+    <Midl Include="AI\RecognizedLine.idl" />
+    <Midl Include="AI\RecognizedText.idl" />
+    <Midl Include="AI\RecognizedWord.idl" />
+    <Midl Include="Opus\OpusOutput.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="ParticlesAnimation.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="Direct2DDevice.idl" />
+    <Midl Include="QrBuffer.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="RichMathSurface.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="ScreenshotManager.idl" Condition="'$(AppContainerApplication)' == 'true'">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="SpellChecker.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="SurfaceImage.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="TelegramWebviewProxy.idl" />
+    <Midl Include="DirectTextLayout.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="TextFormat.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="LottieAnimation.idl" />
+    <Midl Include="VideoAnimation.idl" />
+    <Midl Include="VideoAnimationStreamSource.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+  </ItemGroup>
+  <!--
+    tlottie is a prebuilt Rust static library, one per shipping platform. Item definitions are
+    cumulative, so this appends to whichever configuration is active.
+    Regenerate the .lib with the command in Libraries\tlottie\README.md.
+  -->
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>..\Libraries\tlottie\lib\$(Platform)\tlottie.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets" Condition="Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets')" />
+    <Import Project="..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.targets')" />
+    <Import Project="..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets')" />
+    <Import Project="..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.targets')" />
+    <Import Project="..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.targets')" />
+    <Import Project="..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets" Condition="'$(TelegramWinUI)' == 'true' And Exists('..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets')" />
+  </ImportGroup>
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.props'))" />
+    <Error Condition="!Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.props'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.Base.2.6.5\build\native\Microsoft.WindowsAppSDK.Base.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.InteractiveExperiences.2.6.5\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.props'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.Foundation.2.6.5\build\native\Microsoft.WindowsAppSDK.Foundation.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.props'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.WinUI.2.6.5\build\native\Microsoft.WindowsAppSDK.WinUI.targets'))" />
+    <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets'))" />
+  </Target>
+</Project>

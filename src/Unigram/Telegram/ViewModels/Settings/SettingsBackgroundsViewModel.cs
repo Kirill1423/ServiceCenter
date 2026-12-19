@@ -1,0 +1,253 @@
+//
+// Copyright (c) Fela Ameghino 2015-2026
+//
+// Distributed under the GNU General Public License v3.0. (See accompanying
+// file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+//
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Telegram.Collections;
+using Telegram.Common;
+using Telegram.Controls;
+using Telegram.Navigation;
+using Telegram.Navigation.Services;
+using Telegram.Services;
+using Telegram.Td.Api;
+using Telegram.Views.Popups;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Navigation;
+
+namespace Telegram.ViewModels.Settings
+{
+    public partial class SettingsBackgroundsViewModel : ViewModelBase, IHandle
+    {
+        private long? _chatId;
+
+        public SettingsBackgroundsViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator)
+            : base(clientService, settingsService, aggregator)
+        {
+            Items = new DiffObservableCollection<Background>(new BackgroundDiffHandler());
+        }
+
+        public override void Subscribe()
+        {
+            Aggregator.Subscribe<UpdateDefaultBackground>(this, Handle);
+        }
+
+        protected override async Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
+        {
+            if (parameter is long chatId)
+            {
+                _chatId = chatId;
+            }
+
+            var dark = NightModeService.Current.IsDarkTheme();
+            var freeform = dark ? new[] { 0x6C7FA6, 0x2E344B, 0x7874A7, 0x333258 } : new[] { 0xDBDDBB, 0x6BA587, 0xD5D88D, 0x88B884 };
+
+            var background = ClientService.DefaultBackground;
+            var predefined = new Background(Constants.WallpaperColorId, true, dark, string.Empty,
+                new Document(string.Empty, "application/x-tgwallpattern", null, null, TdExtensions.GetLocalFile("Assets\\Background.tgv", "Background")),
+                new BackgroundTypePattern(new BackgroundFillFreeformGradient(freeform), dark ? 100 : 50, dark, false));
+
+            var items = new List<Background>
+            {
+                predefined
+            };
+
+            var response = await ClientService.SendAsync(new GetInstalledBackgrounds(dark));
+            if (response is Backgrounds wallpapers)
+            {
+                items.AddRange(wallpapers.BackgroundsValue.Where(x => x.Type is not BackgroundTypePattern || x.Type is BackgroundTypePattern pattern && (pattern.IsInverted == dark || dark)));
+
+                var selected = items.FirstOrDefault(x => x.Id == background?.Id);
+                if (selected != null)
+                {
+                    items.Remove(selected);
+                }
+
+                if (background != null)
+                {
+                    items.Insert(0, background);
+                }
+
+                selected = background ?? predefined;
+
+                SelectedItem = selected;
+                Items.ReplaceDiff(items);
+            }
+            else
+            {
+                if (background != null)
+                {
+                    items.Add(background);
+                    SelectedItem = background;
+                }
+                else
+                {
+                    SelectedItem = predefined;
+                }
+
+                Items.ReplaceDiff(items);
+            }
+        }
+
+        private Background _selectedItem;
+        public Background SelectedItem
+        {
+            get => _selectedItem;
+            set => Set(ref _selectedItem, value);
+        }
+
+        public DiffObservableCollection<Background> Items { get; private set; }
+
+        public void Handle(UpdateDefaultBackground update)
+        {
+            this.BeginOnUIThread(Refresh);
+        }
+
+        private async void Refresh()
+        {
+            await OnNavigatedToAsync(null, NavigationMode.Refresh, null);
+        }
+
+        public void ChangeToLocal()
+        {
+            _ = ChangeToLocalAsync(true);
+        }
+
+        public async Task<ModalPopupResult> ChangeToLocalAsync(bool refresh)
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.ViewMode = PickerViewMode.Thumbnail;
+                picker.SuggestedStartLocation = PickerLocationId.PicturesLibrary;
+                picker.FileTypeFilter.AddRange(Constants.PhotoTypes);
+
+                var file = await picker.PickSingleFileAsync(XamlRoot);
+                if (file != null)
+                {
+                    await file.CopyAsync(await AppPaths.GetTemporaryFolderAsync(), Constants.WallpaperLocalFileName, NameCollisionOption.ReplaceExisting);
+
+                    var confirm = await ShowPopupAsync(new BackgroundPopup(NavigationService), new BackgroundParameters(Constants.WallpaperLocalFileName, _chatId));
+                    if (confirm == ModalPopupResult.Primary && refresh)
+                    {
+                        await OnNavigatedToAsync(null, NavigationMode.Refresh, null);
+                    }
+
+                    return confirm;
+                }
+            }
+            catch { }
+
+            return ModalPopupResult.None;
+        }
+
+        public void ChangeToColor()
+        {
+            _ = ChangeToColorAsync(true);
+        }
+
+        public async Task<ModalPopupResult> ChangeToColorAsync(bool refresh)
+        {
+            var confirm = await ShowPopupAsync(new BackgroundPopup(NavigationService), new BackgroundParameters(Constants.WallpaperColorFileName, _chatId));
+            if (confirm == ModalPopupResult.Primary && refresh)
+            {
+                await OnNavigatedToAsync(null, NavigationMode.Refresh, null);
+            }
+
+            return confirm;
+        }
+
+        public void Change(Background background)
+        {
+            _ = ChangeAsync(background, true);
+        }
+
+        public async Task<ModalPopupResult> ChangeAsync(Background background, bool refresh)
+        {
+            var confirm = await ShowPopupAsync(new BackgroundPopup(NavigationService), new BackgroundParameters(background, _chatId));
+            if (confirm == ModalPopupResult.Primary && refresh)
+            {
+                await OnNavigatedToAsync(null, NavigationMode.Refresh, null);
+            }
+
+            return confirm;
+        }
+
+        public async void Reset()
+        {
+            var confirm = await ShowPopupAsync(Strings.ResetChatBackgroundsAlert, Strings.ResetChatBackgroundsAlertTitle, Strings.Reset, Strings.Cancel);
+            if (confirm != ModalPopupResult.Primary)
+            {
+                return;
+            }
+
+            var response = await ClientService.SendAsync(new ResetInstalledBackgrounds());
+            if (response is Ok)
+            {
+                await OnNavigatedToAsync(null, NavigationMode.Refresh, null);
+            }
+            else if (response is Error error)
+            {
+
+            }
+        }
+
+        public async void Share(Background background)
+        {
+            if (background == null)
+            {
+                return;
+            }
+
+            var response = await ClientService.SendAsync(new GetBackgroundUrl(background.Name, background.Type));
+            if (response is HttpUrl url)
+            {
+                await ShowPopupAsync(new ChooseChatsPopup(), new ChooseChatsConfigurationPostLink(url));
+            }
+        }
+
+        public async void Delete(Background background)
+        {
+            if (background == null)
+            {
+                return;
+            }
+
+            var confirm = await ShowPopupAsync(Strings.DeleteChatBackgroundsAlert, Locale.Declension(Strings.R.DeleteBackground, 1), Strings.Delete, Strings.Cancel, destructive: true);
+            if (confirm != ModalPopupResult.Primary)
+            {
+                return;
+            }
+
+            var response = await ClientService.SendAsync(new RemoveInstalledBackground(background.Id));
+            if (response is Ok)
+            {
+                await OnNavigatedToAsync(null, NavigationMode.Refresh, null);
+            }
+            else if (response is Error error)
+            {
+
+            }
+        }
+    }
+
+    public partial class BackgroundDiffHandler : IDiffHandler<Background>
+    {
+        public bool CompareItems(Background oldItem, Background newItem)
+        {
+            return oldItem.Id == newItem.Id;
+        }
+
+        public void UpdateItem(Background oldItem, Background newItem)
+        {
+
+        }
+    }
+}

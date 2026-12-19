@@ -1,0 +1,4 @@
+Lucide 8e3f283942b76e31d97515695d2cc250db1f2fa4
+Stage 6 adds icons/info.svg, circle-check.svg, x.svg, file.svg from the same commit.
+Local lucide-circle-alert.svg is upstream icons/circle-exclamation-point.svg.
+Local lucide-triangle-alert.svg is upstream icons/triangle-exclamation-point.svg.

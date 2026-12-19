@@ -1,0 +1,20 @@
+{
+  "options": { "my_id": 1000001 },
+  "updates": [
+    { "@type": "updateUser", "user": { "@type": "user", "id": 1000001, "first_name": "Тестовый оператор" } },
+    { "@type": "updateUser", "user": { "@type": "user", "id": 1000002, "first_name": "Тестовый участник" } },
+    { "@type": "updateSupergroup", "supergroup": { "@type": "supergroup", "id": 2000001, "member_count": 2, "date": -3600 } },
+    { "@type": "updateNewChat", "chat": { "@type": "chat", "id": -1002000001, "title": "Тест — список песен", "type": { "@type": "chatTypeSupergroup", "supergroup_id": 2000001, "is_channel": false } } }
+  ],
+  "messages": {
+    "-1002000001": [
+      { "text": "Это искусственный список для проверки интерфейса. Реальный аккаунт не подключён.", "@from": 1000002, "date": -120 },
+      { "content": { "@type": "messageDocument", "document": { "@type": "document", "file_name": "Проверка презентации.pptx", "mime_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation", "document": { "@type": "file", "id": 777, "@path": "test.pptx" } } }, "@from": 1000002, "date": -80 },
+      { "text": "1. Я переможу\n2. Великий Бог", "@from": 1000002, "date": -60 }
+    ]
+  },
+  "responses": [
+    { "request": { "@type": "getMessageProperties" }, "response": { "@type": "messageProperties", "can_be_saved": true, "custom_emoji_ids": [] } }
+  ],
+  "shots": []
+}

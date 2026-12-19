@@ -1,0 +1,15 @@
+ 8b7b44933bc9bf150852f296a388b5c7c62b8ece Libraries/Detours (heads/main)
+ 3b3141caa9b9c8f1142d269b79eb4dca5940e57a Libraries/MicroTeX (remotes/origin/tdesktop)
+ a9a295fecf3fbd5a4f571f53b01f63202a3e2113 Libraries/flatbuffers (v1.12.0-371-ga9a295fe)
+ 832d6262cecaa3b85c3c242e3617b4cfdbf3de23 Libraries/gzip-hpp (v0.1.0)
+ 94640c63c20eacdf70e37e23198d9ab53c802ebd Libraries/libprisma (heads/master)
+ 3a2d69f7e3eb86da04a438a026ed825a702c7fdf Libraries/libutf (android-t-beta-3)
+ ca332209cb5567c9b249c86788cb2dbf8847e760 Libraries/libwebp (v1.3.2)
+ a0d05eaabffd719627c9e7304604d60af04acb32 Libraries/nova-safe (remotes/origin/js-sandbox-rust)
+-d53ebc8b1931d9f1541e43d59650776e4b766248 Libraries/nova-safe/tests/test262
+ e7ac61dd69409c31b3c8c7367b33b07eecce701f Libraries/tdlib (v1.8.0-11423-ge7ac61dd6)
+ 690e8150f36ce6d7144cc11aa12217a31f1f3e5d Libraries/tgcalls (ios-release-11.13-153-g690e815)
+ 949af67bde68476b57759fb3defd3ff9a6827bcd Libraries/twidget (remotes/origin/fix-tdesktop)
+ 128a3ede8105da0c2b34f0a94dea48f033b2ccdc Libraries/widget-sandbox (v0.6.5-66-g128a3ed)
+ fbc91d85432b967d5ad112308e6c752f7b5a9417 Libraries/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs (remotes/origin/tdesktop-fixes)
+-5ef1e5723be95296f36afb0386676fed0205869c Libraries/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/test262

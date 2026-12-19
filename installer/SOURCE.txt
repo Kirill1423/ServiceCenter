@@ -1,0 +1,18 @@
+ServiceCenter 0.30.1 includes an adapted Unigram client.
+ServiceCenter and the Unigram adaptation are licensed under GNU GPL version 3.
+See LICENSE.txt and Unigram/licenses for copyright and dependency notices.
+
+The matching source archive is ServiceCenter-Source-0.30.1.zip, delivered
+alongside ServiceCenter-Setup-0.30.1.exe in the project's artifacts folder.
+Keep both files together when giving this build to another person.
+The archive contains application sources, the modified client and its
+submodules, build scripts, pinned dependency revisions and build instructions.
+Third-party sources and build inputs are described in SOURCE-BUILD.md.
+The installer contains no Telegram account, API credentials or Bible texts.
+
+Upstream Unigram: https://github.com/TelegramMessenger/Unigram
+Base: a82e016fade080651e0c12ba1afd98fb5f727ac3
+Win2D: https://github.com/microsoft/Win2D
+MIT source build: 25680382dd2136779e10ea6084f0c5ba437ae288
+
+This application is independent and is not an official Telegram product.

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <PrepareForBuildDependsOn>CheckForDeviceType;$(PrepareForBuildDependsOn)</PrepareForBuildDependsOn>
+  </PropertyGroup>
+
+  <!--
+    Ignore this target for .NET5 projects, since the TargetPlatformIdentifier is inferred through the .NET SDK
+    in Microsoft.NET.TargetFrameworkInference.targets and isn't set early enough
+   -->
+  <Target Name="CheckForDeviceType" Condition="'$(DeviceType)' == '' and '$(UsingMicrosoftNETSdk)'!='true'">
+    <Error Text="Could not determine DeviceType - ensure that TargetPlatformIdentifier is set."/>
+  </Target>
+</Project>

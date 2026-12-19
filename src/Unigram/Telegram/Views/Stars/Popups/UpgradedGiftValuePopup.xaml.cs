@@ -1,0 +1,144 @@
+//
+// Copyright (c) Fela Ameghino 2015-2026
+//
+// Distributed under the GNU General Public License v3.0. (See accompanying
+// file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+//
+
+using System.Threading.Tasks;
+using Telegram.Common;
+using Telegram.Controls;
+using Telegram.Controls.Media;
+using Telegram.Converters;
+using Telegram.Navigation;
+using Telegram.Navigation.Services;
+using Telegram.Services;
+using Telegram.Streams;
+using Telegram.Td.Api;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+
+namespace Telegram.Views.Stars.Popups
+{
+    public sealed partial class UpgradedGiftValuePopup : ModalPopup
+    {
+        private readonly IClientService _clientService;
+        private readonly INavigationService _navigationService;
+
+        private readonly UpgradedGift _gift;
+        private readonly UpgradedGiftValueInfo _valueInfo;
+
+        public UpgradedGiftValuePopup(IClientService clientService, INavigationService navigationService, UpgradedGift gift, UpgradedGiftValueInfo valueInfo)
+        {
+            InitializeComponent();
+
+            _clientService = clientService;
+            _navigationService = navigationService;
+
+            _gift = gift;
+            _valueInfo = valueInfo;
+
+            AnimatedPhoto.Source = DelayedFileSource.FromSticker(clientService, gift.Model.Sticker);
+
+            TitleLabel.Text = Locale.FormatCurrency(gift.ValueAmount, gift.ValueCurrency);
+            TextBlockHelper.SetMarkdown(MessageLabel, string.Format(Strings.GiftValueAverage, gift.Title));
+
+            InitialSale.Content = Formatter.DateAt(valueInfo.InitialSaleDate);
+            InitialPrice.Text = string.Format("{0} {1} (~{2})", Icons.PremiumStar, valueInfo.InitialSaleStarCount, Locale.FormatCurrency(valueInfo.InitialSalePrice, valueInfo.Currency));
+
+            if (valueInfo.LastSaleDate != 0)
+            {
+                LastSale.Content = Formatter.DateAt(valueInfo.LastSaleDate);
+            }
+            else
+            {
+                LastSale.Visibility = Visibility.Collapsed;
+            }
+
+            if (valueInfo.LastSalePrice != 0)
+            {
+                LastPrice.Text = Locale.FormatCurrency(valueInfo.LastSalePrice, valueInfo.Currency);
+                LastPriceInfo.Glyph = Formatter.Percent((double)valueInfo.LastSalePrice / valueInfo.InitialSalePrice);
+            }
+            else
+            {
+                LastPriceRoot.Visibility = Visibility.Collapsed;
+            }
+
+            if (valueInfo.MinPrice != 0)
+            {
+                MinimumPrice.Text = Locale.FormatCurrency(valueInfo.MinPrice, valueInfo.Currency);
+            }
+            else
+            {
+                MinimumPriceRoot.Visibility = Visibility.Collapsed;
+            }
+
+            if (valueInfo.AverageSalePrice != 0)
+            {
+                AveragePrice.Text = Locale.FormatCurrency(valueInfo.AverageSalePrice, valueInfo.Currency);
+            }
+            else
+            {
+                AveragePriceRoot.Visibility = Visibility.Collapsed;
+            }
+
+            if (valueInfo.TelegramListedGiftCount != 0)
+            {
+                TelegramListedGiftCount.Content = string.Format("{0} {1}", valueInfo.TelegramListedGiftCount, Strings.GiftValueOnSaleTelegram);
+            }
+            else
+            {
+                TelegramListedGiftCount.Visibility = Visibility.Collapsed;
+            }
+
+            if (valueInfo.FragmentListedGiftCount != 0)
+            {
+                FragmentListedGiftCount.Content = string.Format("{0} {1}", valueInfo.FragmentListedGiftCount, Strings.GiftValueOnSaleFragment);
+            }
+            else
+            {
+                FragmentListedGiftCount.Visibility = Visibility.Collapsed;
+            }
+
+
+            PrimaryButtonStyle = BootStrapper.Current.Resources["AccentButtonStyle"] as Style;
+            //PrimaryButtonContent = Strings.OK;
+
+        }
+
+        public static Task<ModalPopupResult> ShowAsync(XamlRoot xamlRoot, IClientService clientService, INavigationService navigationService, UpgradedGift gift, UpgradedGiftValueInfo valueInfo)
+        {
+            var popup = new UpgradedGiftValuePopup(clientService, navigationService, gift, valueInfo)
+            {
+                ContentMaxHeight = 720,
+                IsLightDismissEnabled = true,
+            };
+
+            return popup.ShowAsync(xamlRoot);
+        }
+
+        private void MinimumPriceInfo_Click(object sender, RoutedEventArgs e)
+        {
+            ToastPopup.Show(MinimumPriceInfo, string.Format(Strings.GiftValueMinPriceInfo, Locale.FormatCurrency(_valueInfo.MinPrice, _valueInfo.Currency), _gift.Title), ToastPlacementMode.Top);
+        }
+
+        private void AveragePriceInfo_Click(object sender, RoutedEventArgs e)
+        {
+            ToastPopup.Show(AveragePriceInfo, string.Format(Strings.GiftValueAveragePriceInfo, Locale.FormatCurrency(_valueInfo.AverageSalePrice, _valueInfo.Currency), _gift.Title), ToastPlacementMode.Top);
+        }
+
+        private void TelegramListedGiftCount_Click(object sender, RoutedEventArgs e)
+        {
+            Hide();
+            _navigationService.HidePopup(typeof(ReceivedGiftPopup));
+            _navigationService.ShowPopup(new ResoldGiftsPopup(_clientService, _navigationService, _gift, _valueInfo, _clientService.MyId));
+        }
+
+        private void FragmentListedGiftCount_Click(object sender, RoutedEventArgs e)
+        {
+            Hide();
+            MessageHelper.OpenUrl(_clientService, _navigationService, _valueInfo.FragmentUrl);
+        }
+    }
+}

@@ -1,0 +1,21 @@
+LibreOffice 26.8.2.2, build 9dea406ab7695df6325b11b0e19fdca8db4b7276
+Copyright The Document Foundation and contributors.
+
+Unmodified converter binaries from the official Windows x86-64 MSI.
+Only the program, share, presets and readmes directories are included;
+the help UI, optional fonts and the MSI installer are not included.
+The two help-index XSL stylesheets required during startup are included.
+The MSI's x64 Microsoft Visual C++ runtime DLLs are provided privately
+alongside the converter. No system installation of LibreOffice is performed.
+
+This distribution is provided under the Mozilla Public License 2.0 and
+the additional component licenses in license.txt, LICENSE.html and NOTICE.
+Source code for the covered files is available, at no charge, from:
+https://www.libreoffice.org/about-us/source-code/
+Exact release tag: libreoffice-26.8.2.2
+https://git.libreoffice.org/core/+/refs/tags/libreoffice-26.8.2.2/
+Release sources and external source archives:
+https://download.documentfoundation.org/libreoffice/src/26.8.2/
+
+The application invokes the converter only to import legacy .ppt files.
+ServiceCenter's own code is separate from LibreOffice.

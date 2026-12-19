@@ -137,8 +137,8 @@ public sealed partial class MainWindow
                 var journal=Option(T("Общий чат и память Джарвиса на втором ПК","Спільний чат і пам’ять Джарвіса на другому ПК"),pair.Journal);
                 journal.IsEnabled=pair.Model;model.Click+=(_,_)=>journal.IsEnabled=model.IsChecked==true;
                 var speech=primary?null:Option(T("Передавать текст субтитров на основной ПК","Передавати текст субтитрів на основний ПК"),pair.Captions);
-                if(!primary)Note(T("В модуле «Распознавание речи» версии 0.31.1 оставьте код пустым и нажмите «Начать».",
-                    "У модулі «Розпізнавання мовлення» версії 0.31.1 залиште код порожнім і натисніть «Почати»."));
+                if(!primary)Note(T("Откройте распознавание в разделе «Компоненты». Поле кода оставьте пустым и нажмите «Начать».",
+                    "Відкрийте розпізнавання в розділі «Компоненти». Поле коду залиште порожнім і натисніть «Почати»."));
                 Note(T("Адрес основного ПК. Если он изменился, исправьте его на обоих компьютерах.","Адреса основного ПК. Якщо вона змінилася, виправте її на обох комп’ютерах."));
                 var address=new TextBox{Tag="LinkedComputerAddress",Text=pair.Address.Host,MaxLength=15,Margin=new Thickness(3)};
                 form.Children.Add(address);

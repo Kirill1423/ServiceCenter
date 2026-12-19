@@ -31,6 +31,7 @@ public sealed partial class MainWindow
             "Чат зберігається в профілі Windows. Ролі й уподобання змінюйте в пам’яті або командою «Запам’ятай…»."),true));
         form.Children.Add(new WrapPanel{Children={Button(T("Память Джарвиса","Пам’ять Джарвіса"),MemoryDialog),Button(T("Очистить историю","Очистити історію"),ClearAssistant)}});
         Heading(T("Модель на этом компьютере","Модель на цьому комп’ютері"));
+        form.Children.Add(Button(T("Управление компонентами","Керування компонентами"),()=>SelectSettingsCategory("components")));
         var current=Text("");
         form.Children.Add(current);
         var options=new WrapPanel();form.Children.Add(options);
@@ -94,7 +95,7 @@ public sealed partial class MainWindow
         }
         async void Run(TextBlock target,Func<Task<string>> action)
         {
-            if(busy||modelJob!=null)return;busy=true;Refresh();target.Text=T("Проверяю…","Перевіряю…");
+            if(busy||modelJob!=null||componentJob!=null)return;busy=true;Refresh();target.Text=T("Проверяю…","Перевіряю…");
             target.Visibility=Visibility.Visible;
             try{target.Text=await action();}
             catch(OperationCanceledException){target.Text=T("Операция прервана","Операцію перервано");}

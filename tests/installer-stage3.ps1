@@ -36,8 +36,13 @@ if([version]$Version -ge [version]'0.28.0'){
     $oldState|ConvertTo-Json -Depth 10|Set-Content (Join-Path $data 'state.json') -Encoding utf8
 }
 $before=(Get-FileHash (Join-Path $data 'state.json')).Hash
-if(!$BaselineSetup){$BaselineSetup=Join-Path $workspace 'artifacts/ServiceCenter-Test-Setup-0.8.0.exe'}
-if(Test-Path -LiteralPath $BaselineSetup){
+if(!$BaselineSetup){
+    $previous=Get-ChildItem -LiteralPath (Join-Path $workspace 'artifacts') -File -Filter 'ServiceCenter-Test-Setup-*.exe' |
+        Where-Object {$_.BaseName -match '^ServiceCenter-Test-Setup-(\d+\.\d+\.\d+)$' -and [version]$Matches[1] -lt [version]$Version} |
+        Sort-Object {[version]($_.BaseName -replace '^ServiceCenter-Test-Setup-','')} -Descending | Select-Object -First 1
+    if($previous){$BaselineSetup=$previous.FullName}
+}
+if($BaselineSetup -and (Test-Path -LiteralPath $BaselineSetup)){
     $baseline=Start-Process -FilePath $BaselineSetup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR='+$target),'/NOICONS' -WindowStyle Hidden -Wait -PassThru
     if($baseline.ExitCode -ne 0){throw 'Baseline installer failed'}
     $baselineVersion=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $target 'ServiceCenter.exe')).ProductVersion.Split('+')[0]

@@ -23,7 +23,7 @@ public sealed class SenderWindow:Window
     readonly string directory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ServiceCenter.SpeechSender");CancellationTokenSource? cancellation,downloadCancellation;Task? running,downloading;bool closing;RecognitionSession? currentSession;
     readonly System.Windows.Threading.DispatcherTimer meter=new(){Interval=TimeSpan.FromMilliseconds(150)};
     readonly List<Control> editors=new();
-    public SenderWindow()
+    public SenderWindow(string? selectedModel=null)
     {
         Title="Распознавание речи / Розпізнавання мовлення · 0.10.0";Width=Math.Min(820,SystemParameters.WorkArea.Width);Height=Math.Min(830,SystemParameters.WorkArea.Height);MinWidth=Math.Min(650,Width);MinHeight=Math.Min(620,Height);WindowStartupLocation=WindowStartupLocation.CenterScreen;FontSize=14;Icon=new BitmapImage(new Uri("pack://application:,,,/ServiceCenter.SpeechSender;component/logo.png"));
         Background=(Brush)FindResource("AppBackground");Foreground=(Brush)FindResource("AppText");FontFamily=new FontFamily("Segoe UI Variable, Segoe UI");Resources["ScrollRailBrush"]=Background;Resources["ScrollGripBrush"]=FindResource("AppMuted");Resources["ScrollActiveBrush"]=FindResource("AppAccent");
@@ -37,6 +37,7 @@ public sealed class SenderWindow:Window
         var buttons=new WrapPanel{Margin=new Thickness(0,15,0,12)};start.Content="Начать / Почати";start.Style=(Style)FindResource("AccentButton");start.Click+=async(_,_)=>await Start();stop.Content="Остановить / Зупинити";stop.IsEnabled=false;stop.Click+=async(_,_)=>await Stop();buttons.Children.Add(start);buttons.Children.Add(stop);form.Children.Add(buttons);form.Children.Add(level);form.Children.Add(status);form.Children.Add(metrics);
         form.Children.Add(new TextBlock{Text="Звук и текст не записываются в файлы. На компьютер оператора передаётся только текст по локальной сети. Язык определяется автоматически. Скорость и точность нужно проверить на вашей речи и оборудовании.",Foreground=(Brush)FindResource("AppMuted"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,18,0,0)});
         Content=new ScrollViewer{Content=form,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};RefreshDevices();Restore();
+        if(selectedModel!=null&&Path.IsPathFullyQualified(selectedModel)&&File.Exists(selectedModel))model.Text=selectedModel;
         Closing+=async(_,e)=>{if(closing)return;e.Cancel=true;closing=true;await Stop();await Dispatcher.InvokeAsync(Close,System.Windows.Threading.DispatcherPriority.Background);};
         meter.Tick+=(_,_)=>level.Value=currentSession?.Level??0;meter.Start();Closed+=(_,_)=>meter.Stop();
         void Add(string caption,UIElement value){form.Children.Add(new TextBlock{Text=caption,TextWrapping=TextWrapping.Wrap,Foreground=(Brush)FindResource("AppMuted"),Margin=new Thickness(3,12,3,4)});form.Children.Add(value);}

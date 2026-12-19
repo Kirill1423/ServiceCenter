@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Force -Path $app|Out-Null
 if(!$PackageOnly){
     $env:SERVICECENTER_CONVERTER=Join-Path $PSScriptRoot 'tools/libreoffice/program/soffice.com'
     & (Join-Path $PSScriptRoot 'Prepare-SpeechAssets.ps1')
-    foreach($check in @('StateChecks','WpfChecks','LibraryChecks','Stage4Checks','BibleChecks','MusicChecks','TelegramChecks','WorkspaceChecks','DesignChecks','QueueChecks','PresenterChecks','PolishChecks','UnigramBridgeChecks','UnigramCommandChecks','SpeechChecks','Update12Checks','Update13Checks','Update14Checks','Update15Checks','Update16Checks','Update17Checks','Update18Checks','Update19Checks','Update20Checks','Update21Checks','Update22Checks','Update23Checks','Update24Checks','Update25Checks','Update26Checks','Update27Checks','Update28Checks','Update29Checks','Update30Checks','Update301Checks','Update31Checks','Update311Checks')){
+    foreach($check in @('StateChecks','WpfChecks','LibraryChecks','Stage4Checks','BibleChecks','MusicChecks','TelegramChecks','WorkspaceChecks','DesignChecks','QueueChecks','PresenterChecks','PolishChecks','UnigramBridgeChecks','UnigramCommandChecks','SpeechChecks','Update12Checks','Update13Checks','Update14Checks','Update15Checks','Update16Checks','Update17Checks','Update18Checks','Update19Checks','Update20Checks','Update21Checks','Update22Checks','Update23Checks','Update24Checks','Update25Checks','Update26Checks','Update27Checks','Update28Checks','Update29Checks','Update30Checks','Update301Checks','Update31Checks','Update311Checks','Update313Checks')){
         if(!(Test-Path "$PSScriptRoot/tests/$check/$check.csproj") -and (Test-Path "$PSScriptRoot/source-pins/unigram-submodule-pins.txt")){continue}
         & $Dotnet restore "$PSScriptRoot/tests/$check/$check.csproj" --configfile $nugetConfig -p:NuGetAudit=false
         if($LASTEXITCODE -ne 0){throw "$check restore failed"}
@@ -68,3 +68,10 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'installer/SOURCE.txt') -Destina
 & (Join-Path $PSScriptRoot 'tests/release-payload-check.ps1') -Version $Version -Payload $app
 & $Iscc /Q "/DAppVersion=$Version" "/DAppPayload=$app" "$PSScriptRoot\installer\ServiceCenter.iss"
 if($LASTEXITCODE -ne 0){throw 'Installer failed'}
+# Local fallback if the previous release was published outside the release script.
+$cleanup=Join-Path $PSScriptRoot 'Clean-LocalReleases.ps1'
+if((Test-Path -LiteralPath $cleanup) -and @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'artifacts') -File -Filter 'ServiceCenter-Setup-*.exe').Count -gt 2){
+    try{& $cleanup -Apply -ProtectBuild $Version}
+    catch{Write-Warning "Release cleanup skipped: $($_.Exception.Message)"}
+    $global:LASTEXITCODE=0
+}

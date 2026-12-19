@@ -31,6 +31,12 @@ try{
     [xml]$sender=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'src/ServiceCenter.SpeechSender/ServiceCenter.SpeechSender.csproj') -Raw
     $speechVersion=[string]$sender.Project.PropertyGroup.Version
     $speech=Get-Item -LiteralPath (Join-Path $dir "ServiceCenter-SpeechSender-$speechVersion.zip") -ErrorAction SilentlyContinue
+    $catalog=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'src/ServiceCenter/Components/ComponentFiles.cs') -Raw
+    if($catalog.Contains("/download/v$version/ServiceCenter-SpeechSender-")){
+        if(!$speech -or !$catalog.Contains("/download/v$version/$($speech.Name)") -or !$catalog.Contains((Get-FileHash $speech.FullName).Hash)){
+            throw 'Speech archive does not match the catalog embedded in this version'
+        }
+    }
     $checksums=@("$hash  $($exe.Name)","$zipHash  $($source.Name)")
     if($speech){$checksums+="$((Get-FileHash $speech.FullName -Algorithm SHA256).Hash)  $($speech.Name)"}
     $checksums|Set-Content (Join-Path $dir "ServiceCenter-$version-SHA256.txt") -Encoding utf8NoBOM
@@ -44,7 +50,7 @@ try{
         $ru
         if($speech){
             ''
-            "Для субтитров на втором ПК распакуйте **$($speech.Name)**. [Как связать компьютеры](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/43-update-0311.md)"
+            "Установите распознавание в разделе «Компоненты» или распакуйте **$($speech.Name)** вручную. [Инструкция](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/44-update-0313.md)"
         }
         ''
         "Для установки на Windows 10/11 x64 скачайте **$($exe.Name)**. Закройте программу перед запуском установщика. Настройки → Обновления."
@@ -58,7 +64,7 @@ try{
         $uk
         if($speech){
             ''
-            "Для субтитрів на другому ПК розпакуйте **$($speech.Name)**. [Як підключити комп’ютери](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/43-update-0311.md)"
+            "Установіть розпізнавання в розділі «Компоненти» або розпакуйте **$($speech.Name)** вручну. [Інструкція](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/44-update-0313.md)"
         }
         ''
         "Для встановлення на Windows 10/11 x64 завантажте **$($exe.Name)**. Закрийте програму перед запуском інсталятора. Налаштування → Оновлення."

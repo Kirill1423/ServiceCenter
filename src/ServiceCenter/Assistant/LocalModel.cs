@@ -29,7 +29,7 @@ public sealed class LocalModel
     public static bool ExtraTime(string input,string draft)=>ScheduleTime.Matches(draft)
         .Any(m=>!input.Contains(m.Value,StringComparison.OrdinalIgnoreCase));
 
-    internal async Task Download(Action<string> progress,CancellationToken token)
+    internal async Task Download(Action<string> progress,CancellationToken token,Action<long,long>? onBytes=null)
     {
         // This is an explicit UI action on the machine with Ollama, never available over the relay.
         if(!Candidate(Name)&&Name!=Legacy)throw new InvalidOperationException();
@@ -48,6 +48,7 @@ public sealed class LocalModel
                 if(data.TryGetProperty("status",out var state)&&state.GetString()=="success")return;
                 if(data.TryGetProperty("total",out var size)&&size.GetInt64()>100000000&&data.TryGetProperty("completed",out var done))
                 {
+                    onBytes?.Invoke(done.GetInt64(),size.GetInt64());
                     string label=$"{done.GetInt64()/1e9:F2} / {size.GetInt64()/1e9:F2} ГБ";
                     if(label!=last){progress(label);last=label;}
                 }

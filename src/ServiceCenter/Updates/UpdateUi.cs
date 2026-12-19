@@ -178,6 +178,7 @@ public sealed partial class MainWindow
     async Task InstallRelease(ReleaseItem item,bool rollback)
     {
         if(checkingUpdates||fetchingSetup||closingWindow)return;
+        if(componentJob!=null){updateFeedback=T("Дождитесь окончания загрузки компонента.","Дочекайтеся завершення завантаження компонента.");RefreshUpdates();return;}
         var release=item.Ticket;
         if(!AppDialogs.Confirm(this,(rollback?T("Вернуться к версии ","Повернутися до версії "):T("Обновить до ","Оновити до "))+release.Number+"?",
             UpdateSize(release.Size)+"\n"+T("После проверки файла будет создана резервная копия. Программа закроется, показ и музыка остановятся. После установки программа откроется снова.",

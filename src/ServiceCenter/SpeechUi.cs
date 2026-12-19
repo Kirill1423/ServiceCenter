@@ -34,7 +34,7 @@ public sealed partial class MainWindow
     }
     async Task StopSpeech()
     {
-        speechRequest++;var previous=speechReceiver;speechReceiver=null;speechRevision=-1;if(speechCode!=null)speechCode.Clear();if(previous!=null)await previous.DisposeAsync();RefreshSpeech();if(speechStart!=null)speechStart.IsEnabled=!speechStarting;
+        await StopLocalPipe();speechRequest++;var previous=speechReceiver;speechReceiver=null;speechRevision=-1;if(speechCode!=null)speechCode.Clear();if(previous!=null)await previous.DisposeAsync();RefreshSpeech();if(speechStart!=null)speechStart.IsEnabled=!speechStarting;
     }
     async void StartSpeech(string address,string port)
     {
@@ -50,6 +50,7 @@ public sealed partial class MainWindow
     }
     void SpeechSettings(StackPanel form)
     {
+        form.Children.Add(Button(T("Модели и распознавание речи","Моделі й розпізнавання мовлення"),()=>SelectSettingsCategory("components")));
         if(ComputerMode){LinkShortcut(form);return;}
         form.Children.Add(Text(T("Приём с компьютера распознавания","Приймання з комп’ютера розпізнавання")));
         form.Children.Add(Text(T("На втором компьютере запустите «Распознавание речи». Звук обрабатывается там; сюда поступает только текст.","На другому комп’ютері запустіть «Розпізнавання мовлення». Звук обробляється там; сюди надходить лише текст."),true));

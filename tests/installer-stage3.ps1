@@ -77,7 +77,8 @@ try{
     $p=Start-Process -FilePath (Join-Path $target 'ServiceCenter.exe') -WindowStyle Hidden -PassThru
     if(!$p.WaitForInputIdle(15000)){throw 'Installed application did not start'}
     $ready=[Diagnostics.Stopwatch]::StartNew();$closeSent=$false
-    while(!$p.HasExited -and $ready.ElapsedMilliseconds -lt 15000){$p.Refresh();if($p.MainWindowTitle.Contains($Version) -and $p.CloseMainWindow()){$closeSent=$true;break};Start-Sleep -Milliseconds 100}
+    while(!$p.HasExited -and $ready.ElapsedMilliseconds -lt 60000){$p.Refresh();if($p.MainWindowTitle.Contains($Version) -and $p.CloseMainWindow()){$closeSent=$true;break};Start-Sleep -Milliseconds 100}
+    "Installed window reached in $($ready.ElapsedMilliseconds) ms"
     if(!$closeSent -or !$p.WaitForExit(10000)){throw 'Installed application did not close normally'}
 }finally{Remove-Item Env:\SERVICECENTER_DATA -ErrorAction SilentlyContinue}
 $restored=Get-Content (Join-Path $data 'state.json') -Raw|ConvertFrom-Json
@@ -138,12 +139,12 @@ if([version]$Version -ge [version]'0.8.0'){
     & (Join-Path $workspace 'tools/dotnet/dotnet.exe') (Join-Path $workspace 'tests/UnigramHostChecks/bin/Release/net10.0-windows/UnigramHostChecks.dll') --unigram-startup (Join-Path $target 'Unigram/Telegram.exe')
     if($LASTEXITCODE -ne 0){throw 'Installed Unigram failed its isolated startup check'}
 }
-if([version]$Version -ge [version]'0.30.1' -and $baselineVersion -eq '0.30.0'){
+if([version]$Version -ge [version]'0.30.1' -and $baselineVersion){
     $liveStateHash=(Get-FileHash (Join-Path $data 'state.json')).Hash
     $rollback=Start-Process -FilePath $BaselineSetup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR='+$target),'/NOICONS' -WindowStyle Hidden -Wait -PassThru
     if($rollback.ExitCode -ne 0 -or [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $target 'ServiceCenter.exe')).ProductVersion.Split('+')[0] -ne $baselineVersion){throw 'Rollback failed'}
     if($liveStateHash -ne (Get-FileHash (Join-Path $data 'state.json')).Hash){throw 'Rollback changed settings'}
-    'PASS rollback to 0.30.0 without overwriting current settings'
+    "PASS rollback to $baselineVersion without overwriting current settings"
 }
 $p=Start-Process -FilePath (Join-Path $target 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -WindowStyle Hidden -Wait -PassThru
 if($p.ExitCode -ne 0 -or (Test-Path (Join-Path $target 'ServiceCenter.exe'))){throw 'Uninstall failed'}

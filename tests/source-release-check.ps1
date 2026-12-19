@@ -43,6 +43,11 @@ if(!$NativeBaseline -and [version]$Version -ge [version]'0.30.1'){
         foreach($file in @('README.md','src/ServiceCenter.UpdateHost/Program.cs','src/ServiceCenter/Updates/ReleaseTicket.cs','src/ServiceCenter/Updates/UpdateUi.cs','src/ServiceCenter/Updates/ReleaseFeed.cs','src/ServiceCenter/Updates/UpdateBackup.cs','tests/Update301Checks/Program.cs','src/ServiceCenter.Speech/SpeechReceiver.cs','src/ServiceCenter.SpeechSender/RecognitionSession.cs','Sign-Release.ps1','Prepare-PublicBuild.ps1','docs/41-update-0301.md')){
             if(!$zip.GetEntry($file)){throw "Missing public source: $file"}
         }
+        if([version]$Version -ge [version]'0.31.0'){
+            foreach($file in @('src/ServiceCenter/Setup/ComputerSetup.cs','src/ServiceCenter/Setup/SetupWizard.cs','src/ServiceCenter/Setup/SetupSettings.cs','tests/Update31Checks/Program.cs','tests/Update31Checks/Update31Checks.csproj','docs/42-update-0310.md')){
+                if(!$zip.GetEntry($file)){throw "Missing initial setup source: $file"}
+            }
+        }
         foreach($entry in $zip.Entries){
             if($entry.FullName -match '(?i)(^|/)(\.git|\.github|state\.json|original-request\.txt)(/|$)|\.(db|sqlite|pfx|p12|key|pem|env|dmp|user|session|dpapi|log|tmp)$'){throw "Unexpected private file: $($entry.FullName)"}
         }

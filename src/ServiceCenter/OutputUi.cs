@@ -14,7 +14,11 @@ public sealed partial class MainWindow
     void InitOutput()
     {
         output=new OutputController(store.DirectoryPath);outputTimer.Tick+=(s,e)=>{PollProjector();};outputTimer.Start();
-        Loaded+=(s,e)=>{if(System.Diagnostics.Process.GetCurrentProcess().ProcessName!="ServiceCenter")return;var monitors=OutputDisplays();var monitor=state.OutputDevice==""?monitors.FirstOrDefault(m=>!m.Primary):monitors.FirstOrDefault(m=>m.Device==state.OutputDevice&&!m.Primary);if(monitor!=null){state.OutputDevice=monitor.Device;lastDisplay=monitor;output.Start(monitor,state.OutputColor,OutputBackground());}};
+        Loaded+=(s,e)=>{
+            if(System.Diagnostics.Process.GetCurrentProcess().ProcessName!="ServiceCenter")return;
+            var monitor=ComputerSetup.ResolveDisplay(state,OutputDisplays());
+            if(monitor!=null){state.OutputDevice=monitor.Device;lastDisplay=monitor;output.Start(monitor,state.OutputColor,OutputBackground());}
+        };
         Closed+=(s,e)=>{outputTimer.Stop();output.Dispose();};
     }
     string? OutputBackground(){if(state.OutputImage==null||!File.Exists(state.OutputImage))return null;try{using var stream=File.OpenRead(state.OutputImage);var image=new BitmapImage();image.BeginInit();image.DecodePixelWidth=1920;image.CacheOption=BitmapCacheOption.OnLoad;image.StreamSource=stream;image.EndInit();var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));using var memory=new MemoryStream();png.Save(memory);return Convert.ToBase64String(memory.ToArray());}catch{return null;}}
@@ -37,7 +41,7 @@ public sealed partial class MainWindow
             try
             {
                 if(combo.SelectedItem is not DisplayInfo monitor){status.Text=T("Второй экран не найден","Другий екран не знайдено");return;}
-                state.OutputDevice=monitor.Device;lastDisplay=monitor;outputDeviceLost=false;
+                state.OutputDevice=monitor.Device;state.AutoSelectOutput=false;lastDisplay=monitor;outputDeviceLost=false;
                 var image=OutputBackground();
                 output!.Configure(monitor,state.OutputColor,image);output.Start(monitor,state.OutputColor,image);
                 Persist();status.Text=T("Окно вывода открыто с фоном. Показ выключен.","Вікно виведення відкрито з тлом. Показ вимкнено.");

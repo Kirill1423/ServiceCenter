@@ -82,6 +82,12 @@ public sealed partial class MainWindow
         state.ProjectionProfiles=updated;
         profile.Activate(state);
         if(!TryPersist()){state.ProjectionProfiles=profiles;previous.Activate(state);return false;}
+        RefreshProjection(profile);
+        return true;
+    }
+    void RefreshProjection(ProjectionProfile profile)
+    {
+        var document=presenterDocument;
         output?.SetBackground(state.OutputColor,OutputBackground());
         settingsForms.Remove("output");
         RefreshBiblePreview();
@@ -94,6 +100,5 @@ public sealed partial class MainWindow
                 ShowNotice(NoticeLevel.Warning,document.RenderWarning);
         }
         status.Text=T("Оформление сохранено · ","Оформлення збережено · ")+profile.Name;
-        return true;
     }
 }

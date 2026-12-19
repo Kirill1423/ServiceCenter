@@ -107,6 +107,9 @@ public sealed class AppState
     public int AssistantPort {get;set;}=47633;
     public int SpeechPort {get;set;}=47631;
     public bool ComparisonPrimary {get;set;}=true;
+    public bool Standalone {get;set;}
+    public string ComputerName {get;set;}="";
+    public bool AutoSelectOutput {get;set;}=true;
     public string ComparisonAddress {get;set;}="";
     public int ComparisonPort {get;set;}=47632;
     public bool SendPairedSongs {get;set;}=true;
@@ -200,6 +203,7 @@ public sealed class StateStore
 {
     public string DirectoryPath {get;}
     public string FilePath => Path.Combine(DirectoryPath,"state.json");
+    public bool IsFirstRun=>!File.Exists(FilePath)&&!File.Exists(FilePath+".bak");
     public bool Recovered {get;private set;}
     public string Notice {get;private set;}="";
     readonly JsonSerializerOptions options=new(){WriteIndented=true};
@@ -212,6 +216,8 @@ public sealed class StateStore
             try {
                 var s=JsonSerializer.Deserialize<AppState>(File.ReadAllText(path),options)??throw new InvalidDataException();
                 if(s.Schema!=1)throw new InvalidDataException("Unsupported state version");
+                s.ComputerName=string.IsNullOrWhiteSpace(s.ComputerName)?Environment.MachineName:s.ComputerName.Trim();
+                s.OutputDevice??="";
                 s.FontSize=Math.Clamp(s.FontSize,12,22);s.Width=Math.Clamp(s.Width,1000,7680);s.Height=Math.Clamp(s.Height,650,4320);
                 s.History=(s.History??new()).TakeLast(100).ToList();
                 s.Categories??=new();s.Layouts??=new();
@@ -260,7 +266,7 @@ public sealed class StateStore
                 return s;
             }catch(Exception ex) when(ex is JsonException or IOException or InvalidDataException){Notice="corrupt";}
         }
-        var fresh=new AppState{Categories=new(){new(){Name="Расписание"},new(){Name="Воскресная школа"},new(){Name="Причастие"},new(){Name="Объявления"}}};
+        var fresh=new AppState{ComputerName=Environment.MachineName,Categories=new(){new(){Name="Расписание"},new(){Name="Воскресная школа"},new(){Name="Причастие"},new(){Name="Объявления"}}};
         ProjectionProfile.Initialize(fresh);SongTemplate.Init(fresh);fresh.ProjectionProfiles[1].Activate(fresh);return fresh;
     }
     public void Save(AppState s)

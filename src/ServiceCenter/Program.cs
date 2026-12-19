@@ -24,10 +24,12 @@ public static class Program
         async void StartMain(object sender,StartupEventArgs args)
         {
             app.Startup-=StartMain;
-            splash.Show();await app.Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ContextIdle);if(app.Dispatcher.HasShutdownStarted)return;
             try
             {
-                var window=new MainWindow(new StateStore(data));app.MainWindow=window;mainCreated=true;
+                var store=new StateStore(data);
+                if(store.IsFirstRun && !SetupWizard.Start(store)){app.Shutdown();return;}
+                splash.Show();await app.Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ContextIdle);if(app.Dispatcher.HasShutdownStarted)return;
+                var window=new MainWindow(store);app.MainWindow=window;mainCreated=true;
                 void Ready(object? source,EventArgs e){window.ContentRendered-=Ready;window.Loaded-=MinimizedReady;splash.Complete();}
                 void MinimizedReady(object source,RoutedEventArgs e){if(window.WindowState==WindowState.Minimized)Ready(source,e);}
                 window.ContentRendered+=Ready;window.Loaded+=MinimizedReady;window.Show();app.ShutdownMode=ShutdownMode.OnMainWindowClose;

@@ -40,7 +40,7 @@ public sealed partial class MainWindow
     }
     void ComparisonSettings(StackPanel form)
     {
-        var role=Options([T("Основной компьютер","Основний комп’ютер"),T("Второй компьютер","Другий комп’ютер")],state.ComparisonPrimary?0:1);
+        var role=Options([T("Основной компьютер","Основний комп’ютер"),T("Второй компьютер","Другий комп’ютер"),T("Автономно","Автономно")],state.Standalone?2:state.ComparisonPrimary?0:1);
         role.Tag="ComparisonRole";
         var hint=Text("",true);
         form.Children.Add(Text(T("Роль этого компьютера","Роль цього комп’ютера")));form.Children.Add(role);form.Children.Add(hint);
@@ -98,11 +98,15 @@ public sealed partial class MainWindow
             bool busy=comparisonConnecting!=null;
             bool connected=ComparisonConnected;
             primary.Visibility=main?Visibility.Visible:Visibility.Collapsed;
-            secondary.Visibility=main?Visibility.Collapsed:Visibility.Visible;
+            bool solo=role.SelectedIndex==2;
+            secondary.Visibility=role.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
+            connect.Visibility=solo?Visibility.Collapsed:Visibility.Visible;
+            automatic.IsEnabled=!solo;
             hint.Text=main?T("Здесь находится исходный текст. После подключения выберите песни под очередью и нажмите «Передать выбранные».",
                 "Тут міститься початковий текст. Після підключення виберіть пісні під чергою та натисніть «Передати вибрані»."):
                 T("Вставьте код, полученный от основного компьютера. Здесь можно проверить и исправить местные презентации.",
                 "Вставте код, отриманий від основного комп’ютера. Тут можна перевірити й виправити місцеві презентації.");
+            if(solo)hint.Text=T("Для обмена песнями выберите основной или второй компьютер.","Для обміну піснями виберіть основний або другий комп’ютер.");
             role.IsEnabled=network.IsEnabled=remote.IsEnabled=!connected&&!busy;
             ownCode.Text=comparisonHost?.Code??"";
             if(connected&&!main)remote.Text=comparisonRemoteCode;
@@ -110,7 +114,7 @@ public sealed partial class MainWindow
             open.Visibility=connected?Visibility.Visible:Visibility.Collapsed;
             save.Visibility=!connected&&!busy?Visibility.Visible:Visibility.Collapsed;
             cancel.Visibility=busy?Visibility.Visible:Visibility.Collapsed;
-            connect.IsEnabled=!busy;
+            connect.IsEnabled=!busy&&!solo;
             connect.Style=(Style)FindResource(connected?typeof(Button):"AccentButton");
             open.Style=(Style)FindResource("AccentButton");
             connect.Content=connected?(main?T("Закрыть доступ","Закрити доступ"):T("Отключиться","Від’єднатися")):
@@ -139,8 +143,10 @@ public sealed partial class MainWindow
                 }
                 state.ComparisonAddress=address;state.ComparisonPort=number;
             }
-            state.ComparisonPrimary=main;
+            state.Standalone=role.SelectedIndex==2;
+            state.ComparisonPrimary=main||state.Standalone;
             if(!TryPersist())return false;
+            RefreshComputerSummary();
             note.Text=T("Настройки сохранены.","Налаштування збережено.");return true;
         }
         save.Click+=(_,_)=>Save();
@@ -192,7 +198,7 @@ public sealed partial class MainWindow
         }
         connect.Click+=async(_,_)=>
         {
-            if(comparisonConnecting!=null||closingWindow)return;
+            if(comparisonConnecting!=null||closingWindow||role.SelectedIndex==2)return;
             if(ComparisonConnected)
             {
                 form.IsEnabled=false;

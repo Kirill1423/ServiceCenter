@@ -70,6 +70,7 @@ public sealed partial class MainWindow
     }
     void GeneralSettings(StackPanel form)
     {
+        AddComputerSetup(form);
         var language=Options(new[]{"Русский","Українська"},state.Language=="ru"?0:1);
         var font=Options(new[]{"12","14","16","18","20","22"},Array.IndexOf(new[]{12d,14,16,18,20,22},state.FontSize));
         var startup=new CheckBox{Content=T("Запускать вместе с Windows","Запускати разом із Windows"),IsChecked=state.AutoStart};
@@ -86,7 +87,7 @@ public sealed partial class MainWindow
                 (state.NotesFontSize,state.NotesHeight)=readNotes();
                 AddHistory(T("Настройки изменены","Налаштування змінено"));Build();Title=T("Центр служения","Центр служіння")+" · "+BuildInfo.Version;Settings();if(TryPersist())ShowNotice(NoticeLevel.Success,T("Настройки сохранены","Налаштування збережено"));
             }catch(Exception error){ReportError(T("Не удалось применить настройки","Не вдалося застосувати налаштування"),error);}
-        });apply.Style=(Style)FindResource("AccentButton");form.Children.Add(apply);
+        });apply.Tag="ApplyGeneralSettings";apply.Style=(Style)FindResource("AccentButton");form.Children.Add(apply);
         form.Children.Add(Button(T("Резервные копии заметок","Резервні копії нотаток"),OpenNotesFolder));
         form.Children.Add(Button(T("Сбросить раскладку текущего режима","Скинути розкладку поточного режиму"),()=>{state.Layouts[mode]=new Layout();Build();Settings();Persist();}));
     }

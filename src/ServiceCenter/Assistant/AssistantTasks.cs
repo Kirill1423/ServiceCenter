@@ -10,11 +10,12 @@ public sealed class AssistantTasks(Func<string,object,CancellationToken,Task<Jso
     public static bool IsRequest(string text)=>Regex.IsMatch(text,@"(?i)^(?:пожалуйста[ ,]+|будь ласка[ ,]+)?(?:попроси|попросіть|уточни|запитай|спроси|напиши в (?:телеграм|тг|telegram))\b");
     public static bool IdentityQuestion(string text)=>Regex.IsMatch(BibleText.Normalize(text),
         @"^(?:(?:привет|привіт|а|это|це|ты|ти|вы|ви|точно|что|хто|кто|же|таки|не|случайно|випадково|вообще) )*(?:бот|робот|ии|ші|ai|человек|людина|нейросеть|нейромережа|чат гпт|chatgpt|искусственный интеллект|штучний інтелект)(?: (?:что ли|или бот|чи бот|пишет|пише|да|так))?$|^(?:а )?(?:кто ты|ты кто|вы кто|кто вы|хто ти|ти хто|хто ви|ви хто|кто это пишет|хто це пише)$");
-    public static string ListQuestion(bool uk,int hour)
+    public static string ListQuestion(bool uk,int hour,string? day=null)
     {
         string hello=hour is >=5 and <12?(uk?"Доброго ранку":"Доброе утро"):hour is >=12 and <18?(uk?"Добрий день":"Добрый день"):
             hour is >=18 and <23?(uk?"Добрий вечір":"Добрый вечер"):(uk?"Вітаю":"Здравствуйте");
-        return hello+(uk?"! Надішліть, будь ласка, список пісень на сьогодні.":"! Пришлите, пожалуйста, список песен на сегодня.");
+        day??=uk?"сьогодні":"сегодня";
+        return hello+(uk?$"! Надішліть, будь ласка, список пісень на {day}.":$"! Пришлите, пожалуйста, список песен на {day}.");
     }
     public async Task<AssistantContact[]> Search(string name,CancellationToken token)
     {
@@ -30,7 +31,7 @@ public sealed class AssistantTasks(Func<string,object,CancellationToken,Task<Jso
     {
         var ticket=new TaskTicket(job.TaskId,job.Contact.Account,job.Contact.Owner);
         using var hour=CancellationTokenSource.CreateLinkedTokenSource(token);hour.CancelAfter(TimeSpan.FromHours(1));
-        string? state=null;int seen=0;bool declared=false;
+        string? state=null;int seen=0,quiet=0;bool declared=false,waiting=true;string[] replies=[];
         try
         {
             token.ThrowIfCancellationRequested();
@@ -43,24 +44,24 @@ public sealed class AssistantTasks(Func<string,object,CancellationToken,Task<Jso
                 if(state!=update.State){state=update.State;progress(state);}
                 if(state=="sent"&&update.Lines.Length>seen)
                 {
-                    var incoming=update.Lines[seen..];seen=update.Lines.Length;
+                    var incoming=update.Lines[seen..];
+                    seen=update.Lines.Length;quiet=0;
                     if(incoming.Any(IdentityQuestion)&&!declared)
                     {
                         hour.Token.ThrowIfCancellationRequested();
                         await send("assistantIdentify",ticket,hour.Token);declared=true;progress("identified");
                     }
-                    if(incoming.Any(t=>!IdentityQuestion(t))||seen==12)
-                    {
-                        // Allow a multi-message list to arrive together.
-                        await Task.Delay(pollMs,hour.Token);
-                        var final=await send("assistantRead",ticket,hour.Token);
-                        var more=final.Deserialize<TaskUpdate>(BridgeProtocol.JsonOptions)?.Lines??[];
-                        if(!declared&&more.Skip(seen).Any(IdentityQuestion))
-                        {await send("assistantIdentify",ticket,hour.Token);progress("identified");}
-                        hour.Token.ThrowIfCancellationRequested();
-                        received(more.Length>seen?[..incoming,..more.Skip(seen)]:incoming);return;
-                    }
-                    else progress("waiting");
+                    replies=update.Lines.Where(x=>!IdentityQuestion(x)).ToArray();
+                    waiting=replies.Length==0||DelegationReply.MoreExpected(replies);
+                    if(waiting)progress("waiting");
+                    else progress("collecting");
+                }
+                else if(state=="sent"&&!waiting)quiet++;
+                // The bridge keeps a cumulative list. Wait for silence after the last part, not the first.
+                if(seen>=12||quiet>=2)
+                {
+                    hour.Token.ThrowIfCancellationRequested();
+                    received(replies);return;
                 }
                 await Task.Delay(pollMs,hour.Token);
                 result=await send("assistantRead",ticket,hour.Token);

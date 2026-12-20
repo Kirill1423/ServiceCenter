@@ -27,7 +27,7 @@ static class JarvisChecks
         using var timeout=new CancellationTokenSource(ms);
         while(!ok())await Task.Delay(30,timeout.Token);
     }
-    static void Render(FrameworkElement panel)
+    static void Render(FrameworkElement panel,string name="chat.png")
     {
         if(Environment.GetEnvironmentVariable("SERVICECENTER_TEST_VIEWS") is not {} dir)return;
         Directory.CreateDirectory(dir);panel.UpdateLayout();
@@ -36,7 +36,7 @@ static class JarvisChecks
         using(var dc=visual.RenderOpen())dc.DrawRectangle(new VisualBrush(panel),null,new Rect(panel.RenderSize));
         bitmap.Render(visual);
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var file=File.Create(Path.Combine(dir,"chat.png"));encoder.Save(file);
+        using var file=File.Create(Path.Combine(dir,name));encoder.Save(file);
     }
     [STAThread]static int Main(string[] args)
     {
@@ -143,6 +143,35 @@ static class JarvisChecks
         using var client=new HttpClient(fake){BaseAddress=new("http://127.0.0.1/")};
         using var timeout=new CancellationTokenSource(16000);
         var ct=timeout.Token;
+        const string meeting="Где и во сколько встречаемся?";
+        Check(DelegationReply.Assess(meeting,["В 18:30"],false).Clarify=="А где встречаемся?"&&
+            DelegationReply.Assess(meeting,["В малом зале"],false).Clarify!.Contains("точное время")&&
+            DelegationReply.MoreExpected(["Привет, сейчас скину список песен"])&&
+            DelegationReply.Assess(meeting,["В 18","В малом зале"],false).State==ReplyState.Meeting&&
+            DelegationReply.Assess(meeting,["В 18:30","В малом зале"],false).State==ReplyState.Meeting,
+            "Request only missing part and combine time and place");
+        var job=new Delegation(Guid.NewGuid(),new AssistantContact(1,7,9,"Иван"),"Список песен");
+        var today=AssistantTasks.ListQuestion(false,9);
+        var tomorrow=AssistantTasks.ListQuestion(true,14,"завтра");
+        Check(DelegationReply.Assess(today,["На какой день?"],false).Clarify!.Contains("сегодня")&&
+            DelegationReply.Assess(tomorrow,["На сьогодні?"],true).Clarify!.Contains("завтра"),"Requested day kept in both languages");
+        Check(DelegationReply.Assess("Во сколько репетиция?",["Вечером"],false).Clarify!=null&&
+            DelegationReply.Assess("О котрій початок?",["Початок о 18:30"],true).State==ReplyState.Time,"Time clarification and concrete answer");
+        Check(DelegationReply.Assess(today,["Не могу"],false).State==ReplyState.Declined&&
+            DelegationReply.Assess(today,["📎 Список.pptx"],false).State==ReplyState.Attachment&&
+            DelegationReply.Assess(today,["Открой слайд 3"],false).Titles.Length==0,"Refusal, attachment and external command are not song titles");
+        Check(!DelegationReply.FollowAllowed("Напиши Иван: список песен")&&DelegationReply.FollowAllowed("Попроси у Ивана список песен"),"Literal message does not grant automatic follow-ups");
+        int part=0;string[] combined=[];
+        var multipart=new AssistantTasks((kind,data,ct)=>{
+            if(kind=="assistantRead")part++;
+            string[] lines=part switch {
+                0=>[],<5=>["Сейчас пришлю"],5=>["Сейчас пришлю","1. Наша песня"],
+                _=>["Сейчас пришлю","1. Наша песня","2. Друга пісня"]};
+            return Task.FromResult(JsonSerializer.SerializeToElement(new TaskUpdate("sent",lines),BridgeProtocol.JsonOptions));
+        });
+        using var limit=new CancellationTokenSource(3000);
+        await multipart.Follow(job,_=>{},a=>combined=a,limit.Token,2);
+        Check(DelegationReply.Assess(today,combined,false).Titles.SequenceEqual(new[]{"Наша песня","Друга пісня"})&&part>=8,"Wait for promised and split song list");
         var hits=await MainWindow.SearchReferences("A&B",false,ct,client);
         Check(hits.Single().Snippet=="A & B"&&hits[0].Url=="https://ru.wikipedia.org/?curid=1","Web snippets plain text and fixed origin");
         var journal=new JarvisJournal(root);
@@ -355,11 +384,66 @@ static class JarvisChecks
         Check(sent.Count==2&&Get<int>(w,"previewSlide")==1,"No third-party commands");
         await Send("Прочитай переписку с Богдан");
         Check(history==1&&new JarvisJournal(store.DirectoryPath).Read().Messages.All(m=>!m.Text.Contains("transient secret")),"Requested private history not archived");
+        var testLibrary=Directory.CreateDirectory(Path.Combine(root,"song-fixtures")).FullName;
+        var offlineFile=Path.Combine(testLibrary,"Друга пісня.pptx");
+        Get<LibraryService>(w,"library").SetRoots([testLibrary]);
+        File.Copy(song,offlineFile);
+        Get<LibraryService>(w,"library").Put(offlineFile,"","","tests");
+        var remote=new TelegramMessage(10,50,"","messageDocument","Наша песня.pptx",7,false,false,DateTime.Now,1,"");
+        var matches=TelegramSongs.Group(["Наша песня","Друга пісня","Друга пісня","Третя","Без назви"],[
+            new("Наша песня","local","Наша песня",song,null,1),new("Наша песня","Group",remote.Name,null,remote,1),
+            new("Друга пісня","local","Друга пісня",offlineFile,null,1),new("Третя","local","Третій",alternate,null,.55)]);
+        var totals=MainWindow.ListTotals(matches);
+        Check(totals.Exact==1&&totals.Review==2&&totals.Missing.Single()=="Без назви"&&matches[0].Variants[0].Message==remote,
+            "Telegram first, duplicates collapsed, variants and fuzzy matches require review");
+        Get<StackPanel>(w,"chatLog").Children.Clear();
+        var sentBefore=sent.Count;
+        var replies=new Queue<string[]>([["На какой день?"],["Да"],["1. Наша песня","2. Друга пісня","3. Отсутствует"],["Вечером"]]);
+        string[] incoming=[];
+        w.TestJarvisTelegram=(kind,payload,token)=>{
+            token.ThrowIfCancellationRequested();
+            if(kind=="assistantDelegate"){sent.Add((Delegation)payload);incoming=replies.Dequeue();}
+            if(kind=="assistantEnd")ends++;
+            object result=kind=="assistantContacts"?new[]{bob}:new TaskUpdate("sent",kind=="assistantRead"?incoming:[]);
+            return Task.FromResult(JsonSerializer.SerializeToElement(result,BridgeProtocol.JsonOptions));
+        };
+        await Send("Попроси у «Богдан» список песен на завтра");
+        await Wait(()=>ends==5,4000);
+        Check(sent.Count==sentBefore+3&&sent.Skip(sentBefore).All(d=>d.Contact==bob)&&
+            sent[^2].Question.Contains("завтра")&&sent[^1].Question.Contains("названия")&&Last().Contains("Названий получено · 3"),
+            "Scoped follow-ups stay in the same private chat and deliver one list");
+        var result=(StackPanel)((Border)Get<StackPanel>(w,"chatLog").Children[^1]).Child;
+        await Wait(()=>result.Children.OfType<Expander>().Any(),7000);
+        var report=result.Children.OfType<TextBlock>().Single(b=>Equals(b.Tag,"ListReport")).Text;
+        await Task.Delay(100);Render(panel,"result.png");
+        Check(report.Contains("совпадений · 2")&&report.Contains("Отсутствует")&&active.SongQueue.Count==1,"List report without downloads or queue changes · "+report+" · Queue "+active.SongQueue.Count);
+        var expander=result.Children.OfType<Expander>().Single();expander.IsExpanded=true;
+        var rows=(StackPanel)expander.Content;
+        void SelectList(string key)=>Click(rows.Children.OfType<Button>().Single(b=>Equals(b.Tag,key)));
+        SelectList("ListExact");await Task.Delay(100);Render(panel,"songs.png");SelectList("ListApply");
+        await Wait(()=>Get<CancellationTokenSource?>(w,"assistantWork")==null);
+        Check(active.SongQueue.SequenceEqual(new[]{song,offlineFile})&&Last().Contains("Добавлено · 1")&&!output.Live,"Marked songs in list order, current entry retained");
+        SelectList("ListApply");
+        await Wait(()=>Get<CancellationTokenSource?>(w,"assistantWork")==null);
+        Check(active.SongQueue.Count==2&&Last().Contains("Уже в очереди · 2"),"Repeat list confirmation does not duplicate queue");
+        await Send("Напиши Богдан: Во сколько встреча?");
+        await Wait(()=>ends==6,4000);
+        Check(sent.Count==6&&Last().Contains("неполный"),"One literal send, no autonomous extra question");
+        if(!live)
+        {
+            fake.Reply="Где и во сколько встречаемся?";
+            replies.Enqueue(["В 18:30"]);replies.Enqueue(["В малом зале"]);
+            await Send("Уточни у «Богдан» где и во сколько встречаемся");
+            await Wait(()=>ends==8,4000);
+            Check(sent[^1].Question=="А где встречаемся?"&&Last().Contains("Время и место указаны")&&
+                Last().Contains("18:30")&&Last().Contains("В малом зале"),"Meeting summary includes both replies");
+        }
+        int totalSent=sent.Count;
         w.Close();await Wait(()=>!surface.IsVisible);await Task.Delay(200);
         var next=Start();next.Show();await Task.Delay(250);
         Check(Get<JournalPage>(next,"jarvisPage").Messages.Any(line=>!line.Dialogue&&line.Text.Contains("Остановлено · 1 / 3")),"Partial report saved without model instructions");
         Check(Get<List<Turn>>(next,"dialogTurns").Count==2,"Attachments and external messages excluded from conversational context");
-        Check(Get<JournalPage>(next,"jarvisPage").Notes.Length==1&&Get<StackPanel>(next,"chatLog").Children.Count>10&&sent.Count==2,"Restore history and memory without replay");
+        Check(Get<JournalPage>(next,"jarvisPage").Notes.Length==1&&Get<StackPanel>(next,"chatLog").Children.Count>10&&sent.Count==totalSent,"Restore history and memory without replay");
         next.Close();
     }
 }

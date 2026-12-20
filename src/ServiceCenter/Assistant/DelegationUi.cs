@@ -66,12 +66,12 @@ public sealed partial class MainWindow
         token.ThrowIfCancellationRequested();
         if(contacts.Length==0){Bubble(Sir+T("не нашёл личный чат. Укажите имя как в Telegram.","не знайшов особистий чат. Укажіть ім’я як у Telegram."));return;}
         bool literal=Regex.IsMatch(input,@"(?i)^(напиши|надішли|отправь)")&&rest.Contains(':');
-        bool songList=Regex.IsMatch(question,@"(?i)(список|перелік)\s+(пес|піс)|какие песни|які пісні")&&
-            !Regex.IsMatch(question,@"(?i)завтра|неділ|воскре|суб[бо]|пятни|п’ятни|\d|после|кроме");
+        bool uk=state.Language=="uk";
+        bool songList=Regex.IsMatch(question,@"(?i)^(?:(?:пришли|пришлите|скинуть|прислать|отправить|надіслати|скинути|скинь|надішли)\s+)?(?:(?:список|перелік)\s+(?:песен|пісень)|какие песни|які пісні)(?: на)?(?: сегодня| сьогодні| завтра)?[?!.]*$");
         bool generated=false;
         if(!history&&!literal)
         {
-            if(songList)question=AssistantTasks.ListQuestion(state.Language=="uk",DateTime.Now.Hour);
+            if(songList)question=AssistantTasks.ListQuestion(uk,DateTime.Now.Hour,DelegationReply.Day(question,uk));
             else
             {
                 generated=true;
@@ -114,53 +114,106 @@ public sealed partial class MainWindow
         conversations.Add(person.ChatId,live);RefreshAssistant();
         _=FollowChat(request,person,live);
     }
+    string ReplyLabel(DelegationReply result)=>result.State switch
+    {
+        ReplyState.Meeting=>T("Время и место указаны","Час і місце вказані"),
+        ReplyState.Time=>T("Время указано","Час вказано"),
+        ReplyState.List=>T("Названий получено","Отримано назв")+" · "+result.Titles.Length,
+        ReplyState.Partial=>result.Titles.Length>0?T("Проверьте название","Перевірте назву"):T("Ответ неполный","Відповідь неповна"),
+        ReplyState.Question=>T("Нужен ваш ответ","Потрібна ваша відповідь"),
+        ReplyState.Review=>T("Нужна проверка оператора","Потрібна перевірка оператора"),
+        ReplyState.Declined=>T("Ответ отрицательный или данных пока нет","Відповідь негативна або даних ще немає"),
+        ReplyState.Attachment=>T("Проверьте вложение в Telegram","Перевірте вкладення в Telegram"),
+        ReplyState.Waiting=>T("Нет ответа по существу","Немає відповіді по суті"),
+        _=>T("Ответ получен","Відповідь отримано")
+    };
+    void DelegationNotice(string title,string name,bool good)
+    {
+        assistantUnread=!assistantOpen||!PanelVisible("telegram");
+        ShowNotice(good?NoticeLevel.Success:NoticeLevel.Warning,AssistantName,title+" · "+name,
+            actionLabel:T("Открыть","Відкрити"),action:()=>OpenAssistant());
+    }
     async Task FollowChat(ContactChoice request,AssistantContact person,ChatRun live)
     {
         using var life=live.Lifetime;
-        life.CancelAfter(TimeSpan.FromHours(1));
+        using var deadline=new CancellationTokenSource(TimeSpan.FromHours(1));
+        using var expiry=deadline.Token.Register(life.Cancel);
         var question=request.Text;
+        var asked=new HashSet<string>(StringComparer.OrdinalIgnoreCase){question};
+        bool canAsk=DelegationReply.FollowAllowed(request.Request);
+        var meeting=new List<string>();
+        bool uk=state.Language=="uk";
+        TextBlock? line=null;
         try
         {
-            for(int round=0;round<2;round++)
+            while(true)
             {
                 life.Token.ThrowIfCancellationRequested();
                 var card=Bubble(person.Title+"\n"+question,false,"Delegated");
-                var line=Text(T("Отправляю…","Надсилаю…"),true);card.Children.Add(line);
+                line=Text(T("Отправляю…","Надсилаю…"),true);card.Children.Add(line);
                 string[] reply=[];
                 await request.Tasks.Follow(new Delegation(Guid.NewGuid(),person,question),stage=>
                 {
                     line.Text=stage switch{
                         "sent"=>T("Отправлено · жду ответ","Надіслано · чекаю відповідь"),
                         "identified"=>T("Пояснил, что я ИИ.","Пояснив, що я ШІ."),
+                        "waiting"=>T("Жду продолжения ответа…","Чекаю на продовження відповіді…"),
+                        "collecting"=>T("Собираю сообщения…","Збираю повідомлення…"),
                         _=>T("Ожидаю…","Очікую…")};
                 },lines=>reply=lines,life.Token,JarvisPollMs);
                 life.Token.ThrowIfCancellationRequested();
-                line.Text=T("Ответ получен","Відповідь отримано");
-                string text=string.Join("\n",reply);
-                var result=Bubble(person.Title+"\n"+text,false,"TaskReply");
-                bool songList=Regex.IsMatch(request.Request,@"(?i)пес[ен]|піс[не]");
-                if(songList)OfferList(result,text);
-                assistantUnread=!assistantOpen||!PanelVisible("telegram");
-                ShowNotice(NoticeLevel.Success,AssistantName,T("Получен ответ · ","Отримано відповідь · ")+person.Title,
-                    actionLabel:T("Открыть","Відкрити"),action:()=>OpenAssistant());
-                if(Regex.IsMatch(text,@"(?i)\b(попроси|покажи|отправь|скажи|сделай|добавь|удали|прочитай|запусти|выведи|надішли|передай|виведи|додай|видали|перейди|запомни|срочно|зроби)\b"))
+                var assessment=DelegationReply.Assess(request.Text,reply,uk);
+                if(DelegationReply.MeetingRequest(request.Text)&&assessment.State is ReplyState.Meeting or ReplyState.Partial)
                 {
-                    result.Children.Add(Text(T("Новая просьба. Для выполнения введите свою команду.","Нове прохання. Для виконання введіть свою команду."),true));
-                    break;
+                    meeting.AddRange(reply);
+                    assessment=DelegationReply.Assess(request.Text,meeting.ToArray(),uk);
                 }
-                if(round!=0)break;
-                string plain=BibleText.Normalize(text);
-                if(songList&&Regex.IsMatch(plain,@"^(на сегодня|на сьогодні|за какой день|на який день|какой список|який список)$")&&
-                    Regex.IsMatch(request.Text,@"(?i)сегодня|сьогодні"))
-                    question=T("Нужен список песен на сегодня, пожалуйста.","Потрібен список пісень на сьогодні, будь ласка.");
-                else if(Regex.IsMatch(request.Text,@"(?i)во сколько|о котрій|время начала|час початку")&&
-                    Regex.IsMatch(plain,@"^(да|так|будет|буде|вечером|ввечері|утром|вранці)$"))
-                    question=T("Уточните, пожалуйста, точное время начала.","Уточніть, будь ласка, точний час початку.");
-                else break;
+                string text=string.Join("\n",reply);
+                // Only fixed questions about this task. Never forward incoming text or change the recipient.
+                if(canAsk&&asked.Count<3&&assessment.Clarify is {} follow&&asked.Add(follow))
+                {
+                    line.Text=T("Ответ получен · уточняю","Відповідь отримано · уточнюю");
+                    Bubble(person.Title+"\n"+text,false,"TaskPart");
+                    question=follow;
+                    continue;
+                }
+                string label=ReplyLabel(assessment);
+                line.Text=T("Ожидание завершено","Очікування завершено");
+                if(meeting.Count>0)text=string.Join("\n",meeting.Concat(reply).Distinct());
+                string summary=person.Title+" · "+label+"\n"+text;
+                var result=Bubble(summary,false,"TaskReply");
+                if(assessment.Titles.Length>0)
+                {
+                    var names=assessment.Titles;
+                    if(assessment.State==ReplyState.List)_=ReviewJarvisList(result,names,assistantLife.Token);
+                    else result.Children.Add(Button(T("Проверить название","Перевірити назву"),()=>
+                        AssistantAction(ct=>ReviewJarvisList(result,names,ct))));
+                    result.Children.Add(Button(T("Изменить список и найти в Telegram","Змінити список і знайти в Telegram"),()=>{
+                        if(telegram?.Ready==true)TelegramSongList(string.Join("\n",names));
+                        else Bubble(T("Сначала подключите Telegram.","Спочатку підключіть Telegram."));
+                    }));
+                }
+                if(assessment.State==ReplyState.Review)
+                    result.Children.Add(Text(T("Для нового поручения введите свою команду.","Для нового доручення введіть свою команду."),true));
+                DelegationNotice(label,person.Title,assessment.State is ReplyState.List or ReplyState.Time or ReplyState.Meeting or ReplyState.Answer);
+                break;
             }
         }
-        catch(OperationCanceledException){if(!closingWindow)Bubble(person.Title+T(" · ожидание завершено. Сообщение не отозвано."," · очікування завершено. Повідомлення не відкликане."));}
-        catch(Exception e){if(!closingWindow)Bubble(e.Message+T(" Проверьте чат перед повтором."," Перевірте чат перед повторенням."),save:false);}
+        catch(OperationCanceledException)
+        {
+            if(closingWindow)return;
+            var stopped=deadline.IsCancellationRequested?T("За час ответ не получен","Протягом години відповіді немає"):T("Ожидание завершено","Очікування завершено");
+            if(deadline.IsCancellationRequested)DelegationNotice(stopped,person.Title,false);
+            if(line!=null)line.Text=stopped;
+            Bubble(person.Title+" · "+stopped+T(". Отправленные сообщения не отозваны.",". Надіслані повідомлення не відкликано."));
+        }
+        catch(Exception e)
+        {
+            if(closingWindow)return;
+            if(line!=null)line.Text=T("Переписка прервана","Листування перервано");
+            Bubble(person.Title+" · "+e.Message+T(" Проверьте чат перед повтором."," Перевірте чат перед повторенням."),save:false);
+            DelegationNotice(T("Проверьте чат","Перевірте чат"),person.Title,false);
+        }
         finally{conversations.Remove(person.ChatId);if(!closingWindow)RefreshAssistant();}
     }
 }

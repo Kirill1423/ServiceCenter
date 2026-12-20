@@ -17,6 +17,7 @@ public sealed class OutputController:IDisposable
     public bool Connected {get;private set;}
     public string PipeName=>name;
     public bool Live {get;private set;}
+    internal long FrameRevision {get{lock(gate)return sequence;}}
     public int LiveSlide {get;private set;}
     public int LiveTotal {get;private set;}
     public OutputController(string data){name="ServiceCenter.Output."+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(data)))[..20];}

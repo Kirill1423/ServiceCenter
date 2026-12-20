@@ -6,16 +6,61 @@ namespace ServiceCenter;
 
 public sealed partial class MainWindow
 {
-    sealed record SongChoice(string Kind,string[] Files,long Until);
+    sealed record SongChoice(string Kind,string[] Files,long Until,JarvisStep? Preview=null,bool Interrupted=false,bool Queue=false,int? Focus=null,string? Current=null,JarvisRun? Run=null);
     SongChoice? songChoice;
+    void DropSongChoice()
+    {
+        var prior=songChoice;songChoice=null;
+        prior?.Run?.Show(RunState.Cancelled);
+    }
     async Task<bool> TrySongChoice(string query,CancellationToken token)
     {
         var choice=songChoice;songChoice=null;
-        if(choice==null||choice.Until<Environment.TickCount64||!int.TryParse(query,out int number))return false;
-        if(number<1||number>choice.Files.Length){songChoice=choice;Bubble(T("Укажите номер из списка.","Вкажіть номер зі списку."));return true;}
-        await JarvisSong(choice.Kind,choice.Files[number-1],token);return true;
+        if(choice==null)return false;
+        var answer=JarvisPlan.Selection(query,choice.Files.Length);
+        if(choice.Focus is int focus&&Regex.IsMatch(query,@"(?i)^(?:(?:тогда|тоді|давай) )?(?:открой (?:е[её]|эту песню)|відкрий (?:її|цю пісню))(?:,? (?:пожалуйста|будь ласка))?[.!]?$"))
+            answer=new("open","",focus);
+        if(answer==null){choice.Run?.Show(RunState.Cancelled);return false;}
+        if(answer.Kind=="cancel"){choice.Run?.Show(RunState.Cancelled);Bubble(T("Выбор отменён.","Вибір скасовано."));return true;}
+        if(choice.Until<Environment.TickCount64||choice.Queue&&!state.SongQueue.SequenceEqual(choice.Files)||choice.Focus!=null&&choice.Current!=state.OpenSong)
+        {choice.Run?.Show(RunState.Stopped);Bubble(T("Список устарел. Запросите его ещё раз.","Список застарів. Запитайте його ще раз."));return true;}
+        if(answer.Number<1||answer.Number>choice.Files.Length)
+        {songChoice=choice;Bubble(T("Укажите номер из списка.","Вкажіть номер зі списку."));return true;}
+        var action=answer.Kind=="select"?choice.Kind:answer.Kind;
+        var run=choice.Run;
+        var end=RunState.Stopped;
+        try
+        {
+            if(run!=null&&!run.Current){Bubble(T("Запросите список заново.","Запитайте список знову."));return true;}
+            run?.Show(RunState.Working);
+            if(!await JarvisSong(action,choice.Files[answer.Number-1],token)||action!=choice.Kind)return true;
+            if(run!=null)run.Done++;
+            if(choice.Preview!=null)
+            {
+                if(run!=null&&!run.Current)return true;
+                run?.Show(RunState.Working);
+                if(!await ExecuteStep([choice.Preview],0,Environment.TickCount64,token))return true;
+                if(run!=null)run.Done++;
+            }
+            if(choice.Interrupted)Bubble(T("Остальные действия не выполнены. Дайте новую команду.","Інші дії не виконано. Дайте нову команду."));
+            else end=RunState.Done;
+            return true;
+        }
+        catch(OperationCanceledException){end=RunState.Cancelled;throw;}
+        finally{run?.Show(end);}
     }
-    async Task<bool> JarvisSearch(JarvisStep step,CancellationToken token)
+    void ShowJarvisQueue()
+    {
+        ChoosePlanMode(false);
+        var files=state.SongQueue.ToArray();
+        if(files.Length==0){Bubble(T("Очередь пуста.","Черга порожня."));return;}
+        bool more=files.Length>40;
+        songChoice=new("open",files,Environment.TickCount64+120000,Queue:true);
+        Bubble((more?T("Первые 40 из ","Перші 40 з ")+state.SongQueue.Count+"\n":"")+
+            Numbered(files.Select(Path.GetFileNameWithoutExtension))+"\n"+
+            T("Для предпросмотра ответьте номером или напишите «открой вторую».","Для перегляду вкажіть номер або напишіть «відкрий другу»."));
+    }
+    async Task<bool> JarvisSearch(JarvisStep step,IReadOnlyList<JarvisStep> plan,int position,CancellationToken token)
     {
         if(string.IsNullOrWhiteSpace(step.Arg)){Bubble(T("Уточните название.","Уточніть назву."));return false;}
         var paths=state.SongQueue.ToArray();
@@ -35,9 +80,17 @@ public sealed partial class MainWindow
         }
         var choices=files.Take(8).ToArray();
         contactChoice=null;
-        songChoice=new(step.Kind=="find"?"open":step.Kind,choices,Environment.TickCount64+120000);
+        var mode=step.Kind=="find"?"open":step.Kind;
+        var next=mode=="open"&&position+1<plan.Count&&plan[position+1].Kind=="slide"?plan[position+1]:null;
+        bool interrupted=plan.Count>position+(next==null?1:2);
+        songChoice=new(mode,choices,Environment.TickCount64+120000,next,interrupted);
+        string intent=mode switch{
+            "add"=>T("В очередь","У чергу"),"planSong"=>T("В сценарий","До сценарію"),
+            _=>T("Предпросмотр","Перегляд")+(next==null?"":T(" · слайд "," · слайд ")+next.Number)};
         var card=Bubble(Sir+(step.Kind=="find"?T("какую песню открыть?","яку пісню відкрити?"):T("уточните номер песни.","уточніть номер пісні."))+
-            "\n"+Numbered(choices.Select(p=>Path.GetFileNameWithoutExtension(p)+"  ·  "+Path.GetFileName(Path.GetDirectoryName(p)))));
+            "\n"+Numbered(choices.Select(p=>Path.GetFileNameWithoutExtension(p)+"  ·  "+Path.GetFileName(Path.GetDirectoryName(p))))+
+            "\n"+intent+"\n"+T("Ответьте номером, «первую» или «отмена».","Вкажіть номер, «першу» або «скасувати».")+
+            (interrupted?"\n"+T("Для остальных действий понадобится новая команда.","Для інших дій знадобиться нова команда."):""));
         card.Children.Add(Button(T("Поиск в Telegram","Пошук у Telegram"),()=>TelegramSongList(step.Arg)));
         return false;
     }
@@ -45,7 +98,15 @@ public sealed partial class MainWindow
     {
         if(!File.Exists(path)){Bubble(T("Файл недоступен.","Файл недоступний."));return false;}
         string title=Path.GetFileNameWithoutExtension(path);
-        if(kind=="planSong"){AddToPlan([ServicePlans.FileItem(path)]);Bubble(status.Text);return true;}
+        if(kind=="planSong")
+        {
+            var before=ServicePlans.Active(state)?.Steps.Count??0;
+            AddToPlan([ServicePlans.FileItem(path)]);
+            var active=ServicePlans.Active(state);
+            if(active==null||active.Steps.Count!=before+1||active.Steps[^1].Items.FirstOrDefault()?.Source!=path)
+            {Bubble(T("Проверьте новый пункт сценария.","Перевірте новий пункт сценарію."));return false;}
+            Bubble(status.Text);return true;
+        }
         if(kind=="add")
         {
             bool exists=state.SongQueue.Contains(path,StringComparer.OrdinalIgnoreCase);

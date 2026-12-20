@@ -25,6 +25,34 @@ internal static class JarvisPlan
             var x when x.StartsWith("трет")=>3,var x when x.StartsWith("чет")=>4,""=>0,_=>5
         };
     }
+    // Only a complete reply to a displayed list can select a file. Never scan prose for numbers.
+    internal static JarvisStep? Selection(string reply,int count)
+    {
+        if(reply.Length>180)return null;
+        var q=Read(Clean(reply),@"^(.+?)(?:,?\s+(?:пожалуйста|будь ласка))?[.!]?$").Groups[1].Value;
+        if(Has(q,@"^(?:отмена|отмени|передумал[аи]?|скасувати|скасуй|не надо|не треба)$"))return new("cancel");
+        var m=Read(q,@"^(?:(?:давай|тогда|тоді|выбираю|обираю|возьми|візьми|ну)\s+)?(?:(?<verb>открой|відкрий|добавь|додай|поставь|постав|закинь)\s+)?(?:(?:вариант|варіант|номер|песню|пісню|№)\s*)?(?<n>\d{1,3}|[\p{L}’']+)(?:\s+(?:вариант|варіант|песню|пісню))?(?<queue>\s+(?:в очередь|[ву] чергу))?$");
+        if(!m.Success)return null;
+        var word=m.Groups["n"].Value.ToLowerInvariant().Replace('ё','е').Replace('’','\'');
+        int n=word switch{
+            "первую" or "первая" or "первый" or "першу" or "перша" or "перший"=>1,
+            "второй" or "вторую" or "вторая" or "другий" or "другу" or "друга"=>2,
+            "третий" or "третью" or "третья" or "третю" or "третя" or "третій"=>3,
+            "четвертый" or "четвертую" or "четвертая" or "четвертий" or "четверту" or "четверта"=>4,
+            "пятый" or "пятую" or "пятая" or "п'ятий" or "п'яту" or "п'ята"=>5,
+            "шестой" or "шестую" or "шестая" or "шостий" or "шосту" or "шоста"=>6,
+            "седьмой" or "седьмую" or "седьмая" or "сьомий" or "сьому" or "сьома"=>7,
+            "восьмой" or "восьмую" or "восьмая" or "восьмий" or "восьму" or "восьма"=>8,
+            "последний" or "последнюю" or "последняя" or "останній" or "останню" or "остання"=>count,
+            "предпоследнюю" or "предпоследний" or "передостанню" or "передостанній"=>count-1,
+            _=>int.TryParse(word,out var value)?value:-1
+        };
+        if(n<0)return null;
+        var verb=m.Groups["verb"].Value.ToLowerInvariant();
+        bool queue=m.Groups["queue"].Success;
+        if(queue&&verb is "открой" or "відкрий")return null;
+        return new(queue||verb is "добавь" or "додай" or "поставь" or "постав" or "закинь"?"add":verb==""?"select":"open","",n);
+    }
     internal static List<JarvisStep> Parse(string input)
     {
         string q=Clean(input);
@@ -36,6 +64,10 @@ internal static class JarvisPlan
         if(Has(q,@"^(?:ничего не|пока не|не |нехай |если |якщо |объясни|поясни|что будет)"))return [];
         if(Contact(q))return [new("contact",q)];
         if(Has(q,@"\b(?:подготовиться к служению|підготуватися до служіння|проверить перед служением|перевірити перед служінням|(?:проверь|проверить|проверьте|перевір|перевірити) готовн[оі]ст[ьі]?|готовы ли мы к служению|готові до служіння)\b"))return [new("preflight")];
+        var ask=Read(q,@"^(?:(?:скажи|подскажи|расскажи|підкажи|скажи мені|покажи|нагадай|напомни)[, ]+)?(?:пожалуйста,? |будь ласка,? )?(.*?)[?!.]*$").Groups[1].Value;
+        if(Has(ask,@"^(?:что|какие песни|какие у нас песни|що|які пісні|які у нас пісні) (?:у нас |у меня |в нас |у мене )?(?:сейчас |сегодня |зараз |сьогодні )?(?:стоит |есть |є )?(?:в очереди|[ву] черзі)(?: песен| пісень)?$"))return [new("queue")];
+        if(Has(ask,@"^(?:сколько|скільки) (?:у нас |в нас )?(?:песен|пісень)(?: у нас| в нас)?(?: сейчас| зараз)? (?:в очереди|[ву] черзі)$"))return [new("count")];
+        if(Has(ask,@"^(?:какая (?:у нас )?песня (?:дальше|следующая|идет следующей)|какая следующая песня|яка (?:у нас )?пісня (?:далі|наступна)|яка наступна пісня|что дальше по очереди|що далі в черзі)(?: в очереди| [ву] черзі)?$"))return [new("nextTitle")];
         if(Has(q,@"^(?:как |як )"))return [];
         var internet=Read(q,@"^(?:найди|поищи|знайди|пошукай|проверь|пошукаймо)(?: информацию| інформацію)? (?:в |у )?(?:интернете|мережі|сети|інтернеті|википедии|вікіпедії)[,\s:]+(.+)$");
         if(internet.Success)return [new("web",internet.Groups[1].Value.Trim())];
@@ -97,6 +129,44 @@ internal static class JarvisPlan
         }
         return null;
     }
+    internal static bool NeedsPlan(string query)=>query.Length<=600&&
+        Has(query,@"\b(?:песн\w*|пісн\w*|очеред\w*|черг\w*|слайд\w*|предпросмотр\w*|перегляд\w*|стих\w*|вірш\w*|презентац\w*)\b")&&
+        Has(query,@"\b(?:нужн\w*|надо|хочу|хотел\w*|хотіл\w*|потріб\w*|підгот\w*|подготов\w*|можно|можна|сможешь|зможеш|откры\w*|відкри\w*|добав\w*|додат\w*|выбер\w*|вибер\w*|перей\w*|постав\w*|найти|знайти|покаж\w*)\b")&&
+        !Has(query,@"\b(?:не|если|якщо|объясни|поясни|расскажи|напиши|как|як|пример|приклад|черновик|чернетка|отправ\w*|надіш\w*|проектор\w*|проєктор\w*|зал|экран\w*|екран\w*|музык\w*|музик\w*)\b");
+
+    internal static bool QueuePreview(string query)=>Has(query,@"\b(?:очеред\w*|черг\w*)\b")&&Has(query,@"\bслайд\w*\b");
+    internal const string PreviewPrompt="""
+        Извлеки два числа из просьбы оператора о предпросмотре. Ответ только JSON.
+        song — номер песни в очереди, slide — номер слайда в этой песне. Считай от единицы.
+        Если какой-то номер не указан или их несколько, запиши 0 для этого поля.
+        Не подставляй номера по умолчанию. Если просят не открывать или выполнить другое действие, верни оба нуля.
+        «Потрібна третя пісня з черги на шостому слайді» → {"song":3,"slide":6}
+        """;
+    internal static JarvisStep[] PreviewSuggestion(string answer)
+    {
+        try
+        {
+            using var json=JsonDocument.Parse(answer);
+            var data=json.RootElement;
+            if(data.ValueKind==JsonValueKind.Object&&data.EnumerateObject().Count()==2&&
+                data.TryGetProperty("song",out var s)&&s.ValueKind==JsonValueKind.Number&&s.TryGetInt32(out int song)&&song is >0 and <=2000&&
+                data.TryGetProperty("slide",out var n)&&n.ValueKind==JsonValueKind.Number&&n.TryGetInt32(out int slide)&&slide is >0 and <=2000)
+                return [new("openIndex","",song),new("slide","",slide)];
+        }
+        catch(JsonException){}
+        return [];
+    }
+    internal const string PlannerPrompt="""
+        Преобразуй просьбу оператора в JSON-массив действий, без фраз и пояснений. Ничего не выполняй.
+        Используй только действия из запроса. Не угадывай название, номер или недостающие данные.
+        Открыть песню по номеру в очереди — openIndex, перейти на слайд — slide. Оба с number от 1.
+        По названию нужны arg и действие open (предпросмотр), find (поиск), add (в очередь) или verse (поиск стиха).
+        Список песен — queue, сценарий — plan, состояние — status. Не добавляй действия для контекста.
+        Если запрос непонятен, вопрос о возможностях или требуется что-либо другое, верни [].
+        «Подготовь третью песню со второго слайда» → [{"kind":"openIndex","number":3},{"kind":"slide","number":2}]
+        «Хочу посмотреть песню Тиха ріка» → [{"kind":"open","arg":"Тиха ріка"}]
+        «Мені потрібен четвертий слайд» → [{"kind":"slide","number":4}]
+        """;
     // Generative plans are suggestions. They cannot acquire any external or projection capability.
     internal static JarvisStep[] Suggest(string answer)
     {
@@ -106,6 +176,15 @@ internal static class JarvisPlan
             if(actions is not {Length:>0 and <=5}||actions.Any(s=>s==null||s.Kind is not
                 ("queue" or "open" or "find" or "add" or "slide" or "openIndex" or "verse" or "plan" or "status" or "planAdd")||
                 s.Arg is not {Length:<=160}||s.Number is <0 or >2000))return [];
+            foreach(var step in actions)
+            {
+                bool valid=step.Kind switch{
+                    "slide" or "openIndex"=>step.Number>0&&step.Arg.Length==0,
+                    "find" or "open" or "add" or "verse"=>step.Number==0&&!string.IsNullOrWhiteSpace(step.Arg)&&!step.Arg.Any(char.IsControl),
+                    _=>step.Number==0&&step.Arg.Length==0
+                };
+                if(!valid)return [];
+            }
             return actions;
         }
         catch(JsonException){return [];}

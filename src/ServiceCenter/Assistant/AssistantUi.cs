@@ -111,7 +111,7 @@ public sealed partial class MainWindow
         if(!AppDialogs.Confirm(this,T("Очистить историю Джарвиса?","Очистити історію Джарвіса?"),
             sharedPair!=null||shareJournalActive?T("Чат очистится у всех подключённых операторов. Записи памяти останутся.","Чат очиститься у всіх підключених операторів. Записи пам’яті залишаться."):
             T("Записи памяти останутся.","Записи пам’яті залишаться."),()=>{},state.Language=="uk"))return;
-        SubmitChange(new("clear"),()=>{chatLog.Children.Clear();renderedLines.Clear();dialogTurns.Clear();assistantInput.Clear();assistantUnread=false;RefreshAssistant();});
+        SubmitChange(new("clear"),()=>{songChoice=null;ForgetProposal();contactChoice=null;chatLog.Children.Clear();renderedLines.Clear();dialogTurns.Clear();assistantInput.Clear();assistantUnread=false;RefreshAssistant();});
     }
     StackPanel Bubble(string body,bool mine=false,string? tag=null,bool save=true,bool dialogue=false)
     {
@@ -147,7 +147,7 @@ public sealed partial class MainWindow
         if(query.Length==0&&attachment==null){assistantInput.Focus();return;}
         assistantInput.Clear();SetAttachment(null);
         AssistantAction(async token=>{
-            if(attachment!=null){contactChoice=null;songChoice=null;Bubble(attachment.Name+"\n"+query,true);await AnalyzeAttachment(attachment,query,token);return;}
+            if(attachment!=null){contactChoice=null;DropSongChoice();ForgetProposal();Bubble(attachment.Name+"\n"+query,true);await AnalyzeAttachment(attachment,query,token);return;}
             await RunJarvis(query,token);
         });
     }

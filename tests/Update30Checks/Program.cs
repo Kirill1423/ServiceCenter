@@ -83,7 +83,21 @@ static class JarvisChecks
         Plan("Если можно, включи видео");Plan("Как вывести на экран?");Plan("Покажи на экране и закажи такси");
         Plan("Поменяй местами песни 1 и 2 в очереди","swap");Plan("Убери из очереди 2","unqueue");
         Plan("Как подготовиться к служению?","preflight");
+        Check(JarvisPlan.PreviewSuggestion("""{"song":0,"slide":2}""").Length==0&&
+            JarvisPlan.PreviewSuggestion("""{"song":1,"slide":2,"kind":"project"}""").Length==0&&
+            JarvisPlan.PreviewSuggestion("""{"song":1}""").Length==0,"Reject incomplete or extra preview fields");
+        Plan("Что у нас сейчас в очереди?","queue");
+        Plan("Скільки пісень у черзі?","count");
+        Plan("Подскажи, какая песня следующая?","nextTitle");
+        Check(JarvisPlan.Selection("вторую, пожалуйста",3)==new JarvisStep("select","",2)&&
+            JarvisPlan.Selection("додай останню в чергу",3)==new JarvisStep("add","",3)&&
+            JarvisPlan.Selection("давай варіант 2",3)==new JarvisStep("select","",2)&&
+            JarvisPlan.Selection("не открывай вторую",3)==null&&JarvisPlan.Selection("Иоанна 3:16",3)==null&&
+            JarvisPlan.Selection("первую и отправь Ивану",3)==null,"Scoped RU and UK choices");
         Check(JarvisPlan.Suggest("""[{"kind":"slide","number":2}]""").Single().Number==2,"Scoped model plan");
+        Check(JarvisPlan.Suggest("""[{"kind":"slide"}]""").Length==0&&
+            JarvisPlan.Suggest("""[{"kind":"open","arg":"А","number":1}]""").Length==0&&
+            JarvisPlan.Suggest("""[{"kind":"add","arg":" "}]""").Length==0,"Reject incomplete or misleading model plans");
         foreach(string kind in new[]{"project","web","contact","edit","hide","remember","create"})
             Check(JarvisPlan.Suggest("[{\"kind\":\""+kind+"\"}]").Length==0,"Blocked model operation "+kind);
         var data=Path.Combine(root,"doc.docx");
@@ -102,7 +116,7 @@ static class JarvisChecks
     {
         internal readonly TaskCompletionSource gate=new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal readonly TaskCompletionSource started=new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal string Last="";
+        internal string Last="",Reply="Сэр, готов помочь.";
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
         {
             object data;
@@ -118,7 +132,7 @@ static class JarvisChecks
                 var turns=body.GetProperty("messages").EnumerateArray().ToArray();
                 Last=string.Join("\n",turns.Select(t=>t.GetProperty("content").GetString()));
                 if(Last=="slow"){started.TrySetResult();await gate.Task.WaitAsync(token);}
-                data=new{message=new{content=turns.Last().TryGetProperty("images",out _)?"Тиха ріка\nПуть домой":"Сэр, готов помочь."}};
+                data=new{message=new{content=turns.Last().TryGetProperty("images",out _)?"Тиха ріка\nПуть домой":Reply}};
             }
             return new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(data)};
         }
@@ -187,6 +201,11 @@ static class JarvisChecks
             await Wait(()=>Get<CancellationTokenSource?>(w,"assistantWork")==null,240000);
         }
         string Last()=>((TextBlock)((StackPanel)((Border)Get<StackPanel>(w,"chatLog").Children[^1]).Child).Children[0]).Text;
+        string Report()
+        {
+            var card=Get<StackPanel>(w,"chatLog").Children.OfType<Border>().Last(b=>Equals(b.Tag,"JarvisRun"));
+            return string.Join("\n",((StackPanel)card.Child).Children.OfType<TextBlock>().Select(row=>row.Text));
+        }
         await Send("Ты бот?");Check(Last().Contains("ИИ"),"Discloses identity");
         await Send("Запомни Иван — регент");
         await Send("Добрый день. Как мне лучше подготовиться к служению? Ответь одним предложением.");
@@ -204,12 +223,95 @@ static class JarvisChecks
         var surface=new OutputWindow(output.PipeName,true){Left=-28000,Top=-24000,ShowInTaskbar=false,ShowActivated=false};
         surface.Show();w.OutputDisplays=()=>[monitor];
         output.Start(monitor,"#000000",null);await Wait(()=>output.Connected&&!Get<bool>(w,"outputDeviceLost"));
+        await Send("Перейди на первый слайд");
+        const string request="Мне нужна первая песня из очереди в предпросмотре, сразу на втором слайде. Подготовь её, пожалуйста.";
+        fake.Reply="""{"song":1,"slide":2}""";
+        await Send(request);
+        if(live)Console.WriteLine("LIVE PLAN "+Last());
+        Check(Last().Contains("1. Открыть из очереди 1\n2. Слайд 2\nНапишите")&&Get<int>(w,"previewSlide")==0&&!output.Live,"Natural language plan waits for confirmation");
+        await Send("Выполни план");
+        Check(active.OpenSong==song&&Get<int>(w,"previewSlide")==1&&Last().EndsWith("слайд 2")&&!output.Live,"Chat confirmation executes planned preview");
+        fake.Reply="""{"song":1,"slide":1}""";
+        await Send("Хочу побачити першу пісню з черги на першому слайді.");
+        if(live)Console.WriteLine("LIVE UK "+Last());
+        Check(Last().Contains("1. Открыть из очереди 1\n2. Слайд 1\nНапишите"),"Ukrainian request maps both positions");
+        await Send("Скасувати");
+        Check(Last().Contains("отменён")&&Get<int>(w,"previewSlide")==1,"Cancel in Ukrainian keeps preview");
+        fake.Reply="""[{"kind":"open","arg":"Наша песня"}]""";
+        await Send("Хотел бы посмотреть песню «Наша песня».");
+        if(live)Console.WriteLine("LIVE TITLE "+Last());
+        Check(Last().Contains("1. Открыть Наша песня\nНапишите"),"Named song proposal keeps the operator title");
+        await Send("Отмена");
+        fake.Reply="""{"song":1,"slide":2}""";
+        await Send("Перейди на первый слайд и перейди на слайд 99 и покажи на экране");
+        Check(Report().Contains("Остановлено · 1 / 3")&&Report().Contains("✓  Слайд 1")&&Report().Contains("–  Отправить")&&
+            Last().Contains("слайда нет")&&!output.Live&&Get<int>(w,"previewSlide")==0,"Partial report and no projection on invalid step");
+        Get<TextBox>(w,"assistantInput").Text="Перейди на второй слайд и покажи на экране";
+        Click(Get<Button>(w,"assistantSend"));
+        Check(Report().Contains("Выполняю шаг · 1 / 2"),"Progress appears before action");
+        Click(Get<Button>(w,"assistantSend"));
+        await Wait(()=>Get<CancellationTokenSource?>(w,"assistantWork")==null);
+        Check(Report().Contains("Отменено · 0 / 2")&&!output.Live&&Get<int>(w,"previewSlide")==0,"Stop cancels remaining actions");
+        await Send("Найди стих Ин 3:16 и покажи на экране");
+        Check(Report().Contains("Остановлено · 1 / 2")&&!output.Live,"Verse search cannot project a previous preview");
+        await Send("Покажи очередь и покажи на экране");
+        Check(Report().Contains("×  Отправить")&&!output.Live,"Queue report does not project unrelated slide");
+        await Send("Запусти музыку и покажи на экране");
+        Check(Report().Contains("Остановлено · 0 / 2")&&!output.Live,"Missing track stops before projection");
+        await Send("Перейди на первый слайд и перейди на второй слайд");
+        Check(Report().Contains("Готово · 2 / 2")&&Get<int>(w,"previewSlide")==1,"All preview steps verified");
+        var alternate=Path.Combine(root,"Наша радость.pptx");
+        File.Copy(song,alternate);active.SongQueue.Add(alternate);
+        if(!live)
+        {
+            await Send(request);active.SongQueue.Reverse();
+            await Send("Выполни план");
+            Check(Last().Contains("устарел")&&active.OpenSong==song,"Reject model plan after queue change");
+            active.SongQueue.Reverse();
+            await Send(request);await Send("Отмена");
+            Check(Last().Contains("отменён")&&Get<object?>(w,"proposal")==null,"Cancel suggestion in chat");
+            fake.Reply="Сэр, готов помочь.";
+        }
+        await Send("Какая у нас песня дальше?");
+        Check(Last().Contains("Наша радость")&&active.OpenSong==song,"Read next song without staging");
+        await Send("Открой её");
+        Check(active.OpenSong==alternate&&!output.Live,"Follow-up opens the song just named");
+        await Send("Открой первую песню");
+        for(int i=0;i<39;i++)active.SongQueue.Insert(1,song);
+        await Send("Покажи очередь");await Send("последнюю");
+        Check(active.OpenSong==alternate&&!output.Live,"Last refers to whole queue beyond forty visible items");
+        active.SongQueue.RemoveRange(1,39);
+        await Send("Открой первую песню");
+        await Send("Покажи очередь");
+        active.SongQueue.Reverse();
+        await Send("Вторую, пожалуйста");
+        Check(Last().Contains("устарел")&&active.OpenSong==song,"Reject stale queue selection");
+        active.SongQueue.Reverse();
+        await Send("Открой Наша и перейди на второй слайд");
+        Check(Last().Contains("Наша радость")&&Last().Contains("слайд 2"),"Preview continuation explained");
+        Check(Report().Contains("Нужен выбор · 0 / 2"),"Interrupted run awaits clarification");
+        await Send("9");Check(Last().Contains("номер"),"Invalid position allows retry");
+        await Send("вторую, пожалуйста");
+        Check(active.OpenSong==alternate&&Get<int>(w,"previewSlide")==1&&!output.Live,"Selection continues only requested slide");
+        Check(Report().Contains("Готово · 2 / 2"),"Choice completes original report");
+        await Send("Найди Наша");await Send("додай першу в чергу");
+        Check(Last().Contains("Уже в очереди")&&active.SongQueue.Count==2,"Ukrainian choice without duplicates");
+        await Send("Найди Наша");await Send("Отмена");
+        Check(Last().Contains("отменён")&&active.OpenSong==alternate,"Cancel pending choice");
+        await Send("Открой Наша и покажи на экране");await Send("первую");
+        Check(active.OpenSong==song&&!output.Live&&Last().Contains("не выполнены"),"No delayed projection after choice");
+        active.SongQueue.Remove(alternate);
+        await Send("Открой первую песню и перейди на второй слайд");
         await Send("Найди стих Ин 3:16");
         Check(Last().Contains("полюбив")&&!surface.IsShowingFrame&&!active.BiblePreviewActive,"Verse search does not project");
         await Send("Покажи на экране");
         Check(output.Live,"Connected projector acknowledged · "+Last());
         await Wait(()=>surface.IsShowingFrame);
         Check(output.LiveSlide==2,"Direct command shows the prepared slide on an isolated output window");
+        await Send("Верни фон");await Wait(()=>!surface.IsShowingFrame);
+        await Send("Перейди на первый слайд и покажи на экране");
+        await Wait(()=>surface.IsShowingFrame);
+        Check(Report().Contains("Готово · 2 / 2")&&output.LiveSlide==1,"Explicit sequence posts the requested new slide");
         await Send("Верни фон");await Wait(()=>!surface.IsShowingFrame);
         await Send("Выведи на экран Ин 3:16");
         Check(output.Live,"Explicit Bible output acknowledged · "+Last());
@@ -242,6 +344,8 @@ static class JarvisChecks
             }
             return Task.FromResult(JsonSerializer.SerializeToElement(result,BridgeProtocol.JsonOptions));
         };
+        await Send("Перейди на второй слайд и попроси у Ивана список песен");
+        Check(Report().Contains("Остановлено · 1 / 2")&&sent.Count==0&&Get<object?>(w,"contactChoice")==null,"No automatic delegation inside a chain");
         await Send("Попроси у Ивана список песен");
         if(sent.Count!=0||!Last().Contains("Иван П."))throw new Exception("Ambiguous "+Last());
         await Send("2");await Send("Напиши Богдан: Во сколько встреча?");
@@ -253,6 +357,7 @@ static class JarvisChecks
         Check(history==1&&new JarvisJournal(store.DirectoryPath).Read().Messages.All(m=>!m.Text.Contains("transient secret")),"Requested private history not archived");
         w.Close();await Wait(()=>!surface.IsVisible);await Task.Delay(200);
         var next=Start();next.Show();await Task.Delay(250);
+        Check(Get<JournalPage>(next,"jarvisPage").Messages.Any(line=>!line.Dialogue&&line.Text.Contains("Остановлено · 1 / 3")),"Partial report saved without model instructions");
         Check(Get<List<Turn>>(next,"dialogTurns").Count==2,"Attachments and external messages excluded from conversational context");
         Check(Get<JournalPage>(next,"jarvisPage").Notes.Length==1&&Get<StackPanel>(next,"chatLog").Children.Count>10&&sent.Count==2,"Restore history and memory without replay");
         next.Close();

@@ -49,6 +49,7 @@ try{
         }
         $ru
         ''
+        "[Джарвис · диалог и поручения](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/48-update-0320.md)"
         "[Подключение двух ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){
             ''
@@ -65,6 +66,7 @@ try{
         }
         $uk
         ''
+        "[Джарвіс · діалог і доручення](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/48-update-0320.md)"
         "[Підключення двох ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){
             ''

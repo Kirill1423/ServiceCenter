@@ -46,13 +46,22 @@ public sealed partial class MainWindow
     void LoadConversation(JournalPage page)
     {
         journalSession++;renderedLines.Clear();chatLog.Children.Clear();dialogTurns.Clear();assistantInput.Clear();
-        contactChoice=null;songChoice=null;SetAttachment(null);journalWarning=false;
+        contactChoice=null;songChoice=null;ForgetProposal();SetAttachment(null);journalWarning=false;
         jarvisPage=page;
         foreach(var line in page.Messages.TakeLast(60))RenderSaved(line);
-        // Only ordinary user / assistant pairs are restored as context. No action is replayed.
-        foreach(var line in page.Messages.Where(x=>x.Dialogue).TakeLast(6))
-            if(line.Text.Length<=1000)dialogTurns.Add(new(line.Mine?"user":"assistant",line.Text));
+        foreach(int i in Enumerable.Range(0,page.Messages.Length).Where(i=>DialoguePair(page,i)).TakeLast(3))
+            AppendDialogue(page,i);
         RefreshAssistant();
+    }
+    // A proposal, interrupted prompt or notification must never become a model instruction on restart.
+    static bool DialoguePair(JournalPage page,int i)=>i>0&&
+        page.Messages[i-1] is {Mine:true,Dialogue:true,Text.Length:<=1000}&&
+        page.Messages[i] is {Mine:false,Dialogue:true,Text.Length:<=1000};
+    void AppendDialogue(JournalPage page,int i)
+    {
+        dialogTurns.Add(new("user",page.Messages[i-1].Text));
+        dialogTurns.Add(new("assistant",page.Messages[i].Text));
+        while(dialogTurns.Count>8)dialogTurns.RemoveRange(0,2);
     }
     void RenderSaved(JournalLine line)
     {
@@ -64,17 +73,14 @@ public sealed partial class MainWindow
         if(jarvisPage.Messages.Length>0&&!page.Messages.Any(m=>m.Id==jarvisPage.Messages[^1].Id))
         {
             // A paired operator cleared the shared timeline. Do not repeat any action.
-            chatLog.Children.Clear();dialogTurns.Clear();renderedLines.Clear();
+            ForgetProposal();contactChoice=null;songChoice=null;chatLog.Children.Clear();dialogTurns.Clear();renderedLines.Clear();
         }
-        foreach(var entry in page.Messages.TakeLast(60))
+        for(int i=Math.Max(0,page.Messages.Length-60);i<page.Messages.Length;i++)
         {
+            var entry=page.Messages[i];
             if(renderedLines.Contains(entry.Id))continue;
             RenderSaved(entry);
-            if(entry.Dialogue&&entry.Text.Length<=1000)
-            {
-                dialogTurns.Add(new(entry.Mine?"user":"assistant",entry.Text));
-                while(dialogTurns.Count>8)dialogTurns.RemoveAt(0);
-            }
+            if(DialoguePair(page,i))AppendDialogue(page,i);
             if(!assistantOpen)assistantUnread=true;
         }
         jarvisPage=page;

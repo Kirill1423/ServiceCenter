@@ -81,6 +81,21 @@ public sealed class LocalModel
         if(!data.TryGetProperty("done",out var done)||done.ValueKind!=JsonValueKind.True)throw new InvalidDataException();
     }
 
+    static readonly object PreviewFormat=new {
+        type="object",additionalProperties=false,required=new[]{"song","slide"},
+        properties=new {song=new{type="integer"},slide=new{type="integer"}}
+    };
+    static readonly object PlanFormat=new {
+        type="array",maxItems=5,
+        items=new {
+            type="object",additionalProperties=false,required=new[]{"kind"},
+            properties=new {
+                kind=new {type="string",@enum=new[]{"queue","openIndex","slide","open","find","add","verse","plan","status"}},
+                number=new {type="integer",minimum=1,maximum=2000},
+                arg=new {type="string",maxLength=160}
+            }
+        }
+    };
     internal async Task<string> Chat(Turn[] turns,string? image,CancellationToken token)
     {
         if(turns==null||turns.Length>12||turns.Any(t=>t is null||t.role is not ("system" or "user" or "assistant")
@@ -104,8 +119,14 @@ public sealed class LocalModel
                     throw new InvalidDataException("Для изображения нужна Qwen3.5 4B или 9B / Для зображення потрібна Qwen3.5 4B або 9B.");
                 messages=turns.Take(turns.Length-1).Cast<object>().Append(new{role="user",turns[^1].content,images=new[]{image}}).ToArray();
             }
-            using var response=await client.PostAsJsonAsync("api/chat",new{model=Name,messages,stream=false,
-                think=false,keep_alive=tuned?"10m":"3m",options},token);
+            // The fixed planning prompt also travels over the existing paired model connection.
+            bool planning=image==null&&turns is [{role:"system",content:JarvisPlan.PlannerPrompt},{role:"user"}];
+            bool preview=image==null&&turns is [{role:"system",content:JarvisPlan.PreviewPrompt},{role:"user"}];
+            object request=planning||preview
+                ?new{model=Name,messages,stream=false,think=false,keep_alive=tuned?"10m":"3m",options,format=preview?PreviewFormat:PlanFormat}
+                :new{model=Name,messages,stream=false,
+                think=false,keep_alive=tuned?"10m":"3m",options};
+            using var response=await client.PostAsJsonAsync("api/chat",request,token);
             if(!response.IsSuccessStatusCode)throw new InvalidOperationException("Ollama — ошибка модели / помилка моделі "+(int)response.StatusCode);
             var data=await response.Content.ReadFromJsonAsync<JsonElement>(token);
             var text=data.GetProperty("message").GetProperty("content").GetString()?.Trim();

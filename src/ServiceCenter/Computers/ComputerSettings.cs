@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     {
         if(closingWindow)return;
         foreach(var key in new[]{"comparison","speech","assistant"})settingsForms.Remove(key);
-        if(connection){settingsForms.Remove("computers");refreshComputers=null;refreshComparisonSettings=null;}
+        if(connection){settingsForms.Remove("components");renderPeerCatalog=null;settingsForms.Remove("computers");refreshComputers=null;refreshComparisonSettings=null;}
         if(settingsRoot!=null&&center.Content==settingsRoot&&!settingsForms.ContainsKey(settingsCategory))
             SelectSettingsCategory(settingsCategory);
         refreshComputers?.Invoke();
@@ -224,6 +224,7 @@ public sealed partial class MainWindow
                         "waiting"=>T("Запустите распознавание на втором ПК","Запустіть розпізнавання на другому ПК"),
                         _=>T("Выключены на втором ПК","Вимкнено на другому ПК")});
                 };
+                refreshComputers+=AddServiceControls(form,pair);
                 refreshComputers();
                 Heading(T("Службы и адрес","Служби й адреса"));
                 Note(T("Песни доступны сразу. Передача материалов и сравнение запускаются вручную. Для Джарвиса включите доступ на обоих ПК.",
@@ -238,8 +239,7 @@ public sealed partial class MainWindow
                 var journal=Option(T("Общий чат и память Джарвиса на втором ПК","Спільний чат і пам’ять Джарвіса на другому ПК"),pair.Journal);
                 journal.IsEnabled=pair.Model;model.Click+=(_,_)=>journal.IsEnabled=model.IsChecked==true;
                 var speech=primary?null:Option(T("Передавать текст субтитров на основной ПК","Передавати текст субтитрів на основний ПК"),pair.Captions);
-                if(!primary)Note(T("Откройте распознавание в разделе «Компоненты». Поле кода оставьте пустым и нажмите «Начать».",
-                    "Відкрийте розпізнавання в розділі «Компоненти». Поле коду залиште порожнім і натисніть «Почати»."));
+                var captionOptions=speech==null?null:CaptionSettings(form,pair,speech);
                 Note(T("Адрес основного ПК определяется автоматически. Если поиск недоступен, укажите его на обоих ПК.","Адреса основного ПК визначається автоматично. Якщо пошук недоступний, укажіть її на обох ПК."));
                 var address=new TextBox{Tag="LinkedComputerAddress",Text=pair.Address.Host,MaxLength=15,Margin=new Thickness(3)};
                 form.Children.Add(address);
@@ -251,7 +251,10 @@ public sealed partial class MainWindow
                         error.Text=T("Введите локальный IPv4-адрес основного ПК.","Введіть локальну IPv4-адресу основного ПК.");
                         address.Focus();address.SelectAll();return;
                     }
-                    await Change(()=>Task.FromResult<ComputerPair?>(pair with{Address=pair.Address with{Host=value},Model=model.IsChecked==true,
+                    if(computerBusy||ServiceRunning||!AssistantIdle||modelJob!=null){error.Text=T("Завершите служение и текущие операции.","Завершіть служіння й поточні операції.");return;}
+                    bool allowMic=captionOptions?.Invoke()==true;
+                    if(!TryPersist())return;
+                    await Change(()=>Task.FromResult<ComputerPair?>(pair with{RemoteMic=allowMic,Address=pair.Address with{Host=value},Model=model.IsChecked==true,
                         Journal=model.IsChecked==true&&journal.IsChecked==true,Captions=speech?.IsChecked==true}));
                 },true);
             }

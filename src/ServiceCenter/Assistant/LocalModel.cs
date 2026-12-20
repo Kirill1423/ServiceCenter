@@ -70,6 +70,17 @@ public sealed class LocalModel
         return (null,null);
     }
 
+    internal async Task SetLoaded(bool load,CancellationToken token)
+    {
+        // Verify installed local weights before asking Ollama to allocate memory.
+        await Chat([],null,token);
+        using var response=await client.PostAsJsonAsync("api/generate",
+            new{model=Name,stream=false,keep_alive=load?-1:0,options=new{num_ctx=4096}},token);
+        response.EnsureSuccessStatusCode();
+        var data=await response.Content.ReadFromJsonAsync<JsonElement>(token);
+        if(!data.TryGetProperty("done",out var done)||done.ValueKind!=JsonValueKind.True)throw new InvalidDataException();
+    }
+
     internal async Task<string> Chat(Turn[] turns,string? image,CancellationToken token)
     {
         if(turns==null||turns.Length>12||turns.Any(t=>t is null||t.role is not ("system" or "user" or "assistant")

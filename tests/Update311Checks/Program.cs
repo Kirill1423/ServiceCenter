@@ -64,12 +64,35 @@ static class Program
     sealed class Model:HttpMessageHandler
     {
         internal volatile bool Available=true;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+        internal volatile bool Loaded;
+        internal int Commands;
+        internal bool Pulled;
+        internal int Attempts;
+        internal bool Cancelled;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
         {
             if(!Available)throw new HttpRequestException();
-            object value=request.RequestUri!.AbsolutePath=="/api/tags"?new{models=new[]{new{name=LocalModel.Default}}}:
-                new{message=new{content="Ответ из второй копии"}};
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(value)});
+            object value;
+            switch(request.RequestUri!.AbsolutePath)
+            {
+                case "/api/tags":value=new{models=Pulled?new[]{new{name=LocalModel.Default,size=50},new{name=LocalModel.Large,size=60}}:new[]{new{name=LocalModel.Default,size=50}}};break;
+                case "/api/pull":
+                    var body=await request.Content!.ReadFromJsonAsync<System.Text.Json.JsonElement>(token);
+                    if(body.GetProperty("model").GetString()!=LocalModel.Large)throw new Exception("Wrong model");
+                    if(++Attempts==1)
+                    {
+                        try{await Task.Delay(20000,token);}catch(OperationCanceledException){Cancelled=true;throw;}
+                    }
+                    Pulled=true;value=new{status="success"};break;
+                case "/api/version":value=new{version="test"};break;
+                case "/api/ps":value=new{models=Loaded?new[]{new{name=LocalModel.Default,size=50}}:[]};break;
+                case "/api/generate":
+                    var requestBody=await request.Content!.ReadFromJsonAsync<System.Text.Json.JsonElement>(token);
+                    Loaded=requestBody.GetProperty("keep_alive").GetInt32()!=0;Commands++;
+                    value=new{done=true};break;
+                default:value=new{message=new{content="Ответ из второй копии"}};break;
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK){Content=JsonContent.Create(value)};
         }
     }
     static string SlideFile(string name,string words)
@@ -103,10 +126,22 @@ static class Program
             store.Save(s);return store;
         }
         var a=Profile("Проектор",true);var b=Profile("Титры",false);
+        SpeechConnection? fake=null;int starts=0;
+        async Task TestInput(bool start,CancellationToken token)
+        {
+            if(start)
+            {
+                starts++;fake=new SpeechConnection();
+                await fake.Connect(await LocalSpeechLink.Read(token),token);
+                await fake.Send("text","Проверка канала",token);
+            }
+            else if(fake!=null){await fake.DisposeAsync();fake=null;}
+        }
         MainWindow Open(StateStore store)
         {
             var w=new MainWindow(store){Left=-25000,Top=-25000,Width=1500,Height=900,ShowInTaskbar=false,ShowActivated=false,
-                ComputerLoopbackOnly=true,OutputDisplays=()=>[],TrialModel=name=>new LocalModel(name,http)};
+                CaptionDevices=()=>[new("test-source","Пульт · USB Audio",2)],TestSpeechControl=TestInput,
+                ComponentEngine=new(http),ComputerLoopbackOnly=true,OutputDisplays=()=>[],TrialModel=name=>new LocalModel(name,http)};
             w.Show();typeof(MainWindow).GetMethod("Settings",flags)!.Invoke(w,null);
             Click(w,"SettingsCategory:computers");return w;
         }
@@ -170,12 +205,17 @@ static class Program
             Click(window,"ReconnectComputer");
             Check(ComputerPair.Read(FileFor(profile)).Address.Host=="127.0.0.1"&&address.Text=="203.0.113.1","Reject non-LAN address without saving or discarding input");
             address.Text="127.0.0.1";
-            var options=Find<CheckBox>(panel).ToList();
+            var options=Find<CheckBox>(panel).Where(x=>!Equals(x.Tag,"AllowRemoteMic")).ToList();
             Check(options.Count==(primary?2:3),"Role-specific service controls");
             foreach(var option in options)
             {
                 option.IsChecked=true;
                 option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            }
+            if(!primary)
+            {
+                Get<ComboBox>(window,"CaptionDevice").SelectedIndex=1;
+                Get<ComboBox>(window,"CaptionChannel").SelectedIndex=1;
             }
             Click(window,"ReconnectComputer");
             await Until(()=>!(bool)Field(window,"computerBusy")!&&ComputerPair.Read(FileFor(profile)) is {Model:true,Journal:true} saved&&saved.Captions!=primary,
@@ -199,6 +239,45 @@ static class Program
         await Until(()=>!((bool)Field(main,"checkingComputer")!),"Manual refresh completed");
         Capture(main,"computer-services");
         Capture(other,"computer-services-peer");
+        bool Enabled(Window w,string id)=>Get<Button>(w,"Service:"+id).IsEnabled;
+        Check(!Enabled(main,"StartSpeech")&&!ComputerPair.Read(FileFor(b)).RemoteMic,"Existing caption permission does not grant microphone control");
+        Click(main,"Service:StartSpeech");
+        await Until(()=>Get<TextBlock>(main,"ServiceMessage").Text.Contains("разрешения"),"Second PC refuses unapproved request");
+        Check(starts==0,"Refusal never touches input");
+        Click(main,"Service:LoadModel");
+        await Until(()=>Enabled(main,"UnloadModel")&&engine.Loaded,"Primary preloads selected local model");
+        Click(other,"Service:UnloadModel");
+        await Until(()=>!engine.Loaded&&Enabled(main,"LoadModel"),"Secondary unloads model started by primary");
+        Click(other,"Service:LoadModel");
+        await Until(()=>engine.Loaded&&Enabled(main,"UnloadModel"),"Secondary starts model");
+        Click(main,"Service:UnloadModel");
+        await Until(()=>!engine.Loaded&&Enabled(main,"LoadModel"),"Primary unloads model without stopping engine");
+        Check(engine.Commands==4,"Commands execute once");
+        Get<CheckBox>(other,"AllowRemoteMic").IsChecked=true;
+        Click(other,"ReconnectComputer");
+        await Until(()=>Enabled(main,"StartSpeech")&&Ready(other),"Explicit microphone permission saved");
+        Click(main,"Service:StartSpeech");
+        await Until(()=>Enabled(main,"StopSpeech")&&Field(main,"computerCaption") is SubtitleSnapshot{Text:"Проверка канала"},"Primary starts selected input, captions delivered");
+        Capture(main,"service-controls");Capture(other,"service-input");
+        Click(other,"Service:StopSpeech");
+        await Until(()=>Enabled(main,"StartSpeech")&&fake==null,"Local operator stops remotely started microphone");
+        Click(other,"Service:StartSpeech");
+        await Until(()=>Enabled(main,"StopSpeech"),"Secondary activates input");
+        Click(main,"Service:StopSpeech");
+        await Until(()=>Enabled(main,"StartSpeech")&&fake==null,"Primary stops locally started input");
+        Check(starts==2,"No duplicated input command");
+        Click(main,"SettingsCategory:components");Click(main,"ScanPeer");
+        await Until(()=>Get<Button>(main,"PeerInstall:QwenLarge").IsVisible&&Get<Button>(main,"PeerInstall:QwenLarge").IsEnabled,"Peer inventory available");
+        Check(!Get<Button>(main,"PeerInstall:QwenSmall").IsEnabled&&engine.Attempts==0,"Installed Qwen protected, inspection does not download");
+        Capture(main,"peer-catalog");
+        Click(main,"PeerInstall:QwenLarge");
+        await Until(()=>Get<Button>(main,"CancelPeerInstall").IsVisible&&engine.Attempts==1,"Remote model download started once");
+        Click(main,"CancelPeerInstall");
+        await Until(()=>engine.Cancelled&&Get<Button>(main,"PeerInstall:QwenLarge").IsEnabled,"Remote download cancelled");
+        Click(main,"PeerInstall:QwenLarge");
+        await Until(()=>engine.Pulled&&Equals(Get<Button>(main,"PeerInstall:QwenLarge").Content,"Установлено"),"Remote model installed via simulated engine");
+        Check(engine.Attempts==2&&b.Load().AssistantModel==LocalModel.Default,"No automatic change of active model");
+        Click(main,"SettingsCategory:computers");
         foreach(var window in new[]{main,other})
         {
             Get<TextBox>(window,"LinkedComputerAddress").Text="127.0.0.2";
@@ -207,17 +286,27 @@ static class Program
         }
         await Until(()=>Ready(main)&&Ready(other)&&Field(main,"sharedPair")!=null,"Both roles reconnect on the new address");
         Check(ComputerPair.Read(FileFor(a)).Address.Key==first.Address.Key&&ComputerPair.Read(FileFor(b)).Address.Key==first.Address.Key,"No new pairing required");
-        other.Close();await Until(()=>!other.IsVisible&&!Ready(main),"Disconnect shared services");
-        main.Close();await Until(()=>!main.IsVisible,"Close paired host");
+        Click(main,"Service:StartSpeech");
+        await Until(()=>Enabled(main,"StopSpeech"),"Start before link loss");
+        main.Close();await Until(()=>!main.IsVisible&&fake==null&&!Ready(other),"Link loss stops remotely started microphone");
+        other.Close();await Until(()=>!other.IsVisible,"Close paired secondary");
         bool live=Environment.GetEnvironmentVariable("SERVICECENTER_LINK_LIVE")=="1";
         other=Open(b);
         if(live)other.TrialModel=name=>new LocalModel(name);
         await Task.Delay(300);main=Open(a);
         await Until(()=>Ready(main)&&Ready(other)&&Field(main,"sharedPair")!=null,"Reverse start order, automatic reconnect, shared model and journal");
+        Check(starts==3&&fake==null,"No microphone restart after reconnect");
         if(live)
         {
+            Check((await new LocalModel(LocalModel.Default).Memory(default)).Size==null,"Live model not already in use");
+            Click(main,"Service:LoadModel");
+            await Until(()=>Enabled(main,"UnloadModel"),"Remote click loaded Qwen on real Ollama");
             var answer=await ModelRelay.Ask((string)Field(main,"assistantPair")!,[new("user","Напиши только слово Готово.")],CancellationToken.None);
             Check(!string.IsNullOrWhiteSpace(answer),"Local Ollama response over paired channel");
+            Click(main,"Service:UnloadModel");
+            await Until(()=>Enabled(main,"LoadModel"),"Remote click stopped real Qwen");
+            await Task.Delay(1000);
+            Check((await new LocalModel(LocalModel.Default).Memory(default)).Size==null,"Ollama confirms model released");
         }
         else Check((await ModelRelay.Ask((string)Field(main,"assistantPair")!,[new("user","тест")],CancellationToken.None)).Contains("второй копии"),"Model relay round trip with simulated Ollama");
         using var speechTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));

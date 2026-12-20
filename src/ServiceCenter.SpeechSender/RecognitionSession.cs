@@ -12,6 +12,7 @@ public sealed class RecognitionSession
 {
     AudioFeed? activeFeed;public double Level=>activeFeed?.Level??0;
     public event Action<string>? Status;
+    internal event Action? Started;
     public event Action<double,double,long>? Metrics;
     public static WhisperFactory OpenModel(string path)
     {
@@ -33,7 +34,7 @@ public sealed class RecognitionSession
     {
         await using var connection=new SpeechConnection();using var setup=CancellationTokenSource.CreateLinkedTokenSource(token);setup.CancelAfter(TimeSpan.FromSeconds(6));
         Status?.Invoke("Подключение к оператору / Підключення до оператора…");await connection.Connect(pairing,setup.Token);
-        using var cancel=CancellationTokenSource.CreateLinkedTokenSource(token);using var audio=new AudioFeed(device,channel);activeFeed=audio;audio.Start();Status?.Invoke("Распознавание RU/UK · только локально / Розпізнавання RU/UK · лише локально");
+        using var cancel=CancellationTokenSource.CreateLinkedTokenSource(token);using var audio=new AudioFeed(device,channel);activeFeed=audio;audio.Start();Started?.Invoke();Status?.Invoke("Распознавание RU/UK · только локально / Розпізнавання RU/UK · лише локально");
         var heartbeat=Heartbeat();var recognition=Recognize();Task winner=await Task.WhenAny(heartbeat,recognition,audio.Completion);
         cancel.Cancel();activeFeed=null;audio.Dispose();try{await Task.WhenAll(heartbeat,recognition);}catch(OperationCanceledException)when(cancel.IsCancellationRequested){}catch(IOException)when(cancel.IsCancellationRequested){}
         if(token.IsCancellationRequested)return;await winner;if(winner==audio.Completion)throw new InvalidOperationException("Аудиовход остановлен / Аудіовхід зупинено");

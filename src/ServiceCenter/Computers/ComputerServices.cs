@@ -35,7 +35,8 @@ public sealed partial class MainWindow
     ComputerFrame OfferServices()=>new(comparisonHost?.Code,assistantRelay?.Code,
         speechReceiver?.Buffer.Snapshot(),shareJournalActive,
         new(computerPair!.Model,computerPair.Journal,assistantPair!=null&&!computerModelFailed,
-            sharedPair!=null,TransferReady,nextPing,replyPing,computerModelFailed));
+            sharedPair!=null,TransferReady,nextPing,replyPing,computerModelFailed),pendingOrder,
+        computerPair.Primary?null:ServiceSnapshot());
 
     async Task CheckComputer()
     {
@@ -81,6 +82,7 @@ public sealed partial class MainWindow
         computerPair=pair;
         RefreshComputerPages();
         computerLife=new();
+        serviceLife=CancellationTokenSource.CreateLinkedTokenSource(computerLife.Token);
         computerTask=RunComputer(pair,computerLife.Token);
     }
     async Task RunComputer(ComputerPair pair,CancellationToken token)
@@ -151,6 +153,7 @@ public sealed partial class MainWindow
         computerFrames++;
         if(peerReport?.Ping!=frame.Report?.Ping)retryModel=default;
         peerReport=frame.Report;replyPing=frame.Report?.Ping??0;
+        ReceiveControl(frame);
         if(!computerPair!.Primary&&frame.Songs!=null&&(remoteTransfers==null||remoteTransfers.IsCompleted)&&DateTime.UtcNow>=retrySongs)
         {
             retrySongs=DateTime.UtcNow.AddSeconds(5);
@@ -212,7 +215,9 @@ public sealed partial class MainWindow
     {
         peerReport=null;replyPing=0;checkResult="";
         computerCaption=null;speechRevision=-1;
-        modelWatch?.Cancel();await modelProbe;modelWatch?.Dispose();modelWatch=null;
+        modelWatch?.Cancel();
+        await ClearServiceControl(false);
+        await modelProbe;modelWatch?.Dispose();modelWatch=null;
         computerModelFailed=false;
         retrySongs=retryModel=default;
         bool wasShared=sharedPair!=null;
@@ -229,6 +234,7 @@ public sealed partial class MainWindow
         if(life==null)return;
         life.Cancel();
         await computerTask;
+        await ClearServiceControl(true);
         shortCode="";computerPrompt=null;
         if(localSpeechPipe!=null)
         {

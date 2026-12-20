@@ -52,7 +52,7 @@ try{
         "[Подключение двух ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){
             ''
-            "Установите распознавание в разделе «Компоненты» или распакуйте **$($speech.Name)** вручную. [Инструкция](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/44-update-0313.md)"
+            "Установите распознавание в разделе «Компоненты» или распакуйте **$($speech.Name)** вручную. [Инструкция](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/46-update-0315.md)"
         }
         ''
         "Для установки на Windows 10/11 x64 скачайте **$($exe.Name)**. Закройте программу перед запуском установщика. Настройки → Обновления."
@@ -68,7 +68,7 @@ try{
         "[Підключення двох ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){
             ''
-            "Установіть розпізнавання в розділі «Компоненти» або розпакуйте **$($speech.Name)** вручну. [Інструкція](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/44-update-0313.md)"
+            "Установіть розпізнавання в розділі «Компоненти» або розпакуйте **$($speech.Name)** вручну. [Інструкція](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/46-update-0315.md)"
         }
         ''
         "Для встановлення на Windows 10/11 x64 завантажте **$($exe.Name)**. Закрийте програму перед запуском інсталятора. Налаштування → Оновлення."

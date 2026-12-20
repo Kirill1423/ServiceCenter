@@ -98,6 +98,9 @@ public sealed class AppState
     public string? ServiceTitle {get;set;}
     public MaterialItem? ServicePreview {get;set;}
     public string SettingsCategory {get;set;}="general";
+    public string CaptionInput {get;set;}="";
+    public int CaptionChannel {get;set;}
+    public string CaptionModel {get;set;}="tiny";
     public string ComponentParent {get;set;}="";
     public bool PreviewUpdates {get;set;}
     public bool CheckUpdatesAtStartup {get;set;}=true;

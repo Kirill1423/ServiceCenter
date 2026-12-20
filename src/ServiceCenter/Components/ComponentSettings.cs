@@ -14,6 +14,7 @@ public sealed partial class MainWindow
     static string ComponentSize(long bytes)=>bytes>=1_000_000_000?$"{bytes/1e9:0.##} ГБ":$"{bytes/1e6:0.#} МБ";
     void ComponentSettings(StackPanel form)
     {
+        if(computerPair is {Primary:true,Saved:true} paired)PeerCatalog(form,paired.Peer);
         var heading=new DockPanel();
         var scan=Button(T("Проверить","Перевірити"),Refresh);
         scan.Tag="ScanComponents";DockPanel.SetDock(scan,Dock.Right);heading.Children.Add(scan);
@@ -111,7 +112,7 @@ public sealed partial class MainWindow
             var engine=p==ComponentPackage.Engine;
             bool external=engine&&version==null&&(inventory.Online||File.Exists(ExistingEngine));
             bool installed=external||version!=null;
-            bool locked=engine?Running(localEngineProcess)||assistantRelay!=null:Running(recognizerProcess);
+            bool locked=engine?Running(localEngineProcess)||assistantRelay!=null||loadingModel:Running(recognizerProcess)||changingSpeech||managedSpeech;
             long pending=files.Pending(p);
             var actions=new List<Button>();
             string subtitle;
@@ -134,7 +135,7 @@ public sealed partial class MainWindow
                         inventory=await ComponentEngine.Detect(ct);
                     })));
             }
-            else if(!engine&&installed&&files.Version(ComponentPackage.Speech)!=null)
+            else if(!engine&&installed&&!locked&&files.Version(ComponentPackage.Speech)!=null)
                 actions.Add(ActionButton(T("Открыть","Відкрити"),"Open:"+p.Id,()=>RunComponent(name,ct=>LaunchSpeech(p==ComponentPackage.Speech?null:p,ct))));
             if(!external&&!locked&&(installed||pending>0))
                 actions.Add(Remove(name,p.Id,ct=>Task.Run(()=>files.Remove(p),ct)));

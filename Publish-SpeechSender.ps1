@@ -33,7 +33,7 @@ foreach($entry in $deps.libraries.PSObject.Properties | Where-Object {$_.Value.t
     Get-ChildItem $source -File -Recurse | Where-Object Name -match '^(license|copying|notice|third.party)' | ForEach-Object {$destination=Join-Path $to $_.FullName.Substring($source.Length+1);New-Item -ItemType Directory -Force (Split-Path $destination)|Out-Null;Copy-Item -LiteralPath $_.FullName -Destination $destination -Force}
     Get-ChildItem $source -File -Filter '*.nuspec' | Copy-Item -Destination $to -Force
 }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/44-update-0313.md') -Destination (Join-Path $payload 'README.md') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/46-update-0315.md') -Destination (Join-Path $payload 'README.md') -Force
 $sample=Join-Path $PSScriptRoot 'artifacts/speech-test-jfk.wav'
 if(Test-Path $sample){
     $check=[Diagnostics.ProcessStartInfo]::new((Join-Path $payload 'ServiceCenter.SpeechSender.exe'));$check.UseShellExecute=$false;$check.CreateNoWindow=$true;$check.WindowStyle=[Diagnostics.ProcessWindowStyle]::Hidden;$check.ArgumentList.Add('--verify');$check.ArgumentList.Add($sample)

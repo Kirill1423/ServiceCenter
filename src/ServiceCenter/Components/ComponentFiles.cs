@@ -16,9 +16,9 @@ internal sealed record ComponentPackage(string Id,string Version,string Source,l
     internal static readonly ComponentPackage Engine=new("ollama","0.40.24",
         "https://github.com/ollama/ollama/releases/download/v0.40.24/ollama-windows-amd64.zip",1784363396,
         "FACD06D85FF7375A14E8F32A0B32295357A8325500090B7768AB3D3B05DBDA7D","ollama.exe",6_500_000_000);
-    internal static readonly ComponentPackage Speech=new("speech","0.31.3",
-        "https://github.com/Kirill1423/ServiceCenter/releases/download/v0.31.3/ServiceCenter-SpeechSender-0.31.3.zip",158547011,
-        "B4F4A9FE243573CC24BB5DE9E0CDB85D7557F4F8D0BBCE8F9895898DA2D782E2","ServiceCenter.SpeechSender.exe",600_000_000);
+    internal static readonly ComponentPackage Speech=new("speech","0.31.5",
+        "https://github.com/Kirill1423/ServiceCenter/releases/download/v0.31.5/ServiceCenter-SpeechSender-0.31.5.zip",158548989,
+        "B8FFD4070514F83C4EAB54914506E144B3C9571CB064D85C92516904B197BEE7","ServiceCenter.SpeechSender.exe",600_000_000);
     static ComponentPackage Whisper(string name,long size,string hash)=>new("whisper-"+name,"1",
         "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-"+name+".bin",
         size,hash,"ggml-"+name+".bin",size);

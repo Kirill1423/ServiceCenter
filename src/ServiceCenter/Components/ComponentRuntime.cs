@@ -112,7 +112,7 @@ namespace ServiceCenter
         {
             var files=Packages;
             if(files.Version(ComponentPackage.Speech)==null)throw new FileNotFoundException();
-            if(Running(recognizerProcess))throw new InvalidOperationException(T("Закройте окно распознавания перед сменой модели.","Закрийте вікно розпізнавання перед зміною моделі."));
+            if(managedSpeech||changingSpeech||Running(recognizerProcess))throw new InvalidOperationException(T("Закройте окно распознавания перед сменой модели.","Закрийте вікно розпізнавання перед зміною моделі."));
             if(ComputerMode)
             {
                 if(computerPair is not {Primary:false,Captions:true}||speechReceiver==null||localSpeechPipe?.IsCompleted!=false)
@@ -168,7 +168,7 @@ namespace ServiceCenter
         void RunComponent(string title,Func<CancellationToken,Task> action,bool readOnly=false)
         {
             if(componentJob!=null||closingWindow)return;
-            if(!readOnly&&(ServiceRunning||fetchingSetup||modelJob!=null||!AssistantIdle))
+            if(!readOnly&&(loadingModel||changingSpeech||ServiceRunning||fetchingSetup||modelJob!=null||!AssistantIdle))
             {
                 componentNote=T("Завершите служение, обновление или запрос Джарвиса.","Завершіть служіння, оновлення або запит Джарвіса.");
                 renderTransfer?.Invoke();return;
@@ -180,9 +180,11 @@ namespace ServiceCenter
             componentWork=Work();
             async Task Work()
             {
+                bool succeeded=false;
                 try
                 {
                     await action(job.Token);
+                    succeeded=true;
                     if(!readOnly)componentNote=title+T(" · готово"," · готово");
                 }
                 catch(OperationCanceledException)when(job.IsCancellationRequested)
@@ -199,6 +201,7 @@ namespace ServiceCenter
                 }
                 finally
                 {
+                    FinishCatalogJob(job,succeeded);
                     componentJob=null;componentProgress=null;job.Dispose();
                     if(!closingWindow)renderComponents?.Invoke();
                 }

@@ -43,6 +43,11 @@ if(!$NativeBaseline -and [version]$Version -ge [version]'0.30.1'){
         foreach($file in @('README.md','src/ServiceCenter.UpdateHost/Program.cs','src/ServiceCenter/Updates/ReleaseTicket.cs','src/ServiceCenter/Updates/UpdateUi.cs','src/ServiceCenter/Updates/ReleaseFeed.cs','src/ServiceCenter/Updates/UpdateBackup.cs','tests/Update301Checks/Program.cs','src/ServiceCenter.Speech/SpeechReceiver.cs','src/ServiceCenter.SpeechSender/RecognitionSession.cs','Sign-Release.ps1','Prepare-PublicBuild.ps1','docs/41-update-0301.md')){
             if(!$zip.GetEntry($file)){throw "Missing public source: $file"}
         }
+        if([version]$Version -ge [version]'0.31.5'){
+            foreach($file in @('src/ServiceCenter/Computers/ServiceControl.cs','src/ServiceCenter/Computers/ServiceControlsUi.cs','src/ServiceCenter/Components/PeerCatalog.cs','src/ServiceCenter.SpeechSender/ManagedSession.cs','docs/46-update-0315.md')){
+                if(!$zip.GetEntry($file)){throw "Missing service controls source: $file"}
+            }
+        }
         if([version]$Version -ge [version]'0.31.4'){
             foreach($file in @('src/ServiceCenter/Computers/ComputerDiscovery.cs','src/ServiceCenter/Computers/PairPrompt.cs','docs/45-update-0314.md')){
                 if(!$zip.GetEntry($file)){throw "Missing computer discovery source: $file"}

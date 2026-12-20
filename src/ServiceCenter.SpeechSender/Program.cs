@@ -4,6 +4,10 @@ public static class Program
 {
     [STAThread]public static void Main(string[] args)
     {
+        if(args is ["--managed"])
+        {
+            Environment.ExitCode=Task.Run(ManagedSession.Run).GetAwaiter().GetResult();return;
+        }
         if(args.Length==2&&args[0]=="--verify")
         {
             try{Task.Run(async()=>

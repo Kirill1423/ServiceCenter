@@ -13,7 +13,7 @@ using ServiceCenter.Speech;
 namespace ServiceCenter.Computers;
 
 // Only the host has the private certificate. Neither it nor the reconnect key goes into state.json.
-internal sealed record ComputerPair(SpeechPairing Address,byte[]? Certificate,string Peer="",bool Model=false,bool Journal=false,bool Captions=false)
+internal sealed record ComputerPair(SpeechPairing Address,byte[]? Certificate,string Peer="",bool Model=false,bool Journal=false,bool Captions=false,bool RemoteMic=false)
 {
     internal bool Primary=>Certificate!=null;
     internal bool Saved=>Peer.Length!=0;
@@ -64,7 +64,13 @@ internal sealed record ComputerPair(SpeechPairing Address,byte[]? Certificate,st
 }
 
 internal sealed record LinkReport(bool Model,bool Journal,bool UsingModel,bool Shared,bool Materials,int Ping,int Pong,bool ModelFailed);
-internal sealed record ComputerFrame(string? Songs=null,string? Model=null,SubtitleSnapshot? Caption=null,bool Journal=false,LinkReport? Report=null)
+internal enum ServiceAction { LoadModel=1, UnloadModel, StartSpeech, StopSpeech,
+    Inventory, Engine, QwenSmall, QwenLarge, QwenLegacy, Speech, Base, Small, CancelInstall }
+internal sealed record ServiceOrder(long Number,ServiceAction Action);
+internal enum ServiceIssue { None, Busy, Permission, Model, Speech, MissingDevice, MissingPackage, SeparateWindow }
+internal sealed record CatalogState(int Present,int Partial,bool Online,bool Locked,ServiceAction? Running,int Percent,bool Failed);
+internal sealed record ServiceView(long Received,ServiceIssue Issue,bool ModelBusy,bool Loaded,bool SpeechBusy,bool Capturing,bool RemoteMic,bool Device,bool Captions,bool Model,CatalogState? Catalog);
+internal sealed record ComputerFrame(string? Songs=null,string? Model=null,SubtitleSnapshot? Caption=null,bool Journal=false,LinkReport? Report=null,ServiceOrder? Order=null,ServiceView? View=null)
 {
     internal void Validate(IPAddress peer,bool localPrimary)
     {
@@ -75,6 +81,8 @@ internal sealed record ComputerFrame(string? Songs=null,string? Model=null,Subti
                 throw new InvalidDataException();
         }
         if(localPrimary?Songs!=null:Model!=null||Caption!=null||Journal)throw new InvalidDataException();
+        if(localPrimary?Order!=null:View!=null)throw new InvalidDataException();
+        if(Order is {} command&&(command.Number<=0||!Enum.IsDefined(command.Action)))throw new InvalidDataException();
         Check(Songs,"SCCP1-");Check(Model,"SCAI1-");
         if(Caption!=null&&(Caption.State is not ("connected" or "waiting" or "paused" or "stopped")||
             Caption.Text==null||Caption.Text.Length>SpeechProtocol.MaxText))throw new InvalidDataException();

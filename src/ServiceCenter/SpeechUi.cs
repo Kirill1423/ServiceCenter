@@ -12,6 +12,7 @@ namespace ServiceCenter;
 
 public sealed partial class MainWindow
 {
+    Button? stopCapture;
     SpeechReceiver? speechReceiver;readonly DispatcherTimer speechTimer=new(){Interval=TimeSpan.FromMilliseconds(200)};
     TextBlock? speechText,speechStatus;TextBox? speechCode;Button? speechStart;long speechRevision=-1;bool speechStarting;int speechRequest;
     void InitSpeech(){speechTimer.Tick+=(_,_)=>RefreshSpeech();speechTimer.Start();Closed+=(_,_)=>speechTimer.Stop();}
@@ -21,11 +22,18 @@ public sealed partial class MainWindow
         speechText.Loaded+=(_,_)=>{speechRevision=-1;RefreshSpeech();};
         speechStatus=new TextBlock{Foreground=muted,TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(3)};
         var heading=new DockPanel();var more=Button("⋯",()=>{Settings();SelectSettingsCategory("speech");});more.ToolTip=T("Настройки субтитров","Налаштування субтитрів");DockPanel.SetDock(more,Dock.Right);heading.Children.Add(more);heading.Children.Add(Text(T("Субтитры оператора","Субтитри оператора")));
-        var panel=new StackPanel{Children={heading,speechStatus,CreateHintButton(),new ScrollViewer{Content=speechText,MaxHeight=110,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}}};speechRevision=-1;RefreshSpeech();
+        stopCapture=Button(T("Остановить микрофон","Зупинити мікрофон"),()=>ServiceButton(Computers.ServiceAction.StopSpeech));
+        stopCapture.Tag="StopCaptionCapture";
+        var panel=new StackPanel{Children={heading,stopCapture,speechStatus,CreateHintButton(),new ScrollViewer{Content=speechText,MaxHeight=110,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}}};speechRevision=-1;RefreshSpeech();
         return new Border{BorderBrush=bg,BorderThickness=new Thickness(0,1,0,0),MinHeight=100,Child=panel};
     }
     void RefreshSpeech()
     {
+        if(stopCapture!=null)
+        {
+            bool capturing=computerPair?.Primary==true?peerServices?.Capturing==true:managedSpeech;
+            stopCapture.Visibility=capturing?Visibility.Visible:Visibility.Collapsed;
+        }
         var snapshot=computerCaption??speechReceiver?.Buffer.Snapshot()??new SubtitleSnapshot("","stopped",0,default);
         if(speechStatus!=null)speechStatus.Text=snapshot.State switch{"waiting"=>T("Ожидание второго компьютера · только оператору","Очікування другого комп’ютера · лише оператору"),"connected"=>T("Подключено · только оператору","Підключено · лише оператору"),"paused"=>T("Распознавание приостановлено","Розпізнавання призупинено"),_=>T("Распознавание остановлено. Только оператору.","Розпізнавання зупинено. Лише оператору.")};
         if(speechText==null||speechRevision==snapshot.Revision)return;speechRevision=snapshot.Revision;speechText.Inlines.Clear();

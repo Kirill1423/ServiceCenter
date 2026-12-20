@@ -35,7 +35,7 @@ public sealed partial class MainWindow
     ComputerFrame OfferServices()=>new(comparisonHost?.Code,assistantRelay?.Code,
         speechReceiver?.Buffer.Snapshot(),shareJournalActive,
         new(computerPair!.Model,computerPair.Journal,assistantPair!=null&&!computerModelFailed,
-            sharedPair!=null,TransferReady,nextPing,replyPing,computerModelFailed),pendingOrder,
+            sharedPair!=null,TransferReady,nextPing,replyPing,computerModelFailed,WatchingLoad,peerReport?.Observe==true?loadReader.Read():null),pendingOrder,
         computerPair.Primary?null:ServiceSnapshot());
 
     async Task CheckComputer()
@@ -44,9 +44,9 @@ public sealed partial class MainWindow
         var token=computerLife.Token;
         checkingComputer=true;
         checkResult=T("Проверяем связь…","Перевіряємо зв’язок…");
-        refreshComputers?.Invoke();
+        UpdateLinkBadge();refreshComputers?.Invoke();
         long before=computerFrames;
-        int sent=++nextPing;
+        int sent=++nextPing;long started=Environment.TickCount64;
         retryModel=retrySongs=default;
         try
         {
@@ -55,14 +55,14 @@ public sealed partial class MainWindow
                 await Task.Delay(100,token);
                 if(computerOnline&&before!=computerFrames&&(peerReport==null||peerReport.Pong==sent))
                 {
-                    checkResult=T("Получен ответ","Отримано відповідь")+" · "+DateTime.Now.ToString("HH:mm:ss");
+                    checkResult=T("Получен ответ","Отримано відповідь")+" · "+(Environment.TickCount64-started)+" мс · "+DateTime.Now.ToString("HH:mm:ss");
                     return;
                 }
             }
             checkResult=T("Нет ответа. Проверьте сеть и адрес основного ПК.","Немає відповіді. Перевірте мережу й адресу основного ПК.");
         }
         catch(OperationCanceledException){}
-        finally{checkingComputer=false;refreshComputers?.Invoke();}
+        finally{checkingComputer=false;UpdateLinkBadge();refreshComputers?.Invoke();}
     }
 
     void InitComputerLink()
@@ -105,7 +105,7 @@ public sealed partial class MainWindow
                 ShowCode=value=>{shortCode=value;RefreshComputerPages();}
             };
             await link.Run(BeginServices,OfferServices,
-                ReceiveServices,EndServices,online=>{computerOnline=online;refreshComputers?.Invoke();},token);
+                ReceiveServices,EndServices,online=>{computerOnline=online;UpdateLinkBadge();refreshComputers?.Invoke();},token);
         }
         catch(Exception)when(token.IsCancellationRequested){}
         catch(Exception e)
@@ -150,7 +150,7 @@ public sealed partial class MainWindow
     DateTime retryModel,retrySongs;
     async Task ReceiveServices(ComputerFrame frame,CancellationToken token)
     {
-        computerFrames++;
+        computerFrames++;lastFrame=Environment.TickCount64;
         if(peerReport?.Ping!=frame.Report?.Ping)retryModel=default;
         peerReport=frame.Report;replyPing=frame.Report?.Ping??0;
         ReceiveControl(frame);
@@ -181,7 +181,7 @@ public sealed partial class MainWindow
                 modelProbe=ProbeComputerModel(frame,modelWatch!.Token);
             }
         }
-        refreshComputers?.Invoke();
+        UpdateLinkBadge();refreshComputers?.Invoke();
     }
     async Task ProbeComputerModel(ComputerFrame frame,CancellationToken token)
     {
@@ -208,12 +208,12 @@ public sealed partial class MainWindow
             computerModelStatus=T("Проверьте Ollama на втором ПК","Перевірте Ollama на другому ПК");
             retryModel=DateTime.UtcNow.AddSeconds(7);
         }
-        refreshComputers?.Invoke();
+        UpdateLinkBadge();refreshComputers?.Invoke();
     }
     bool AssistantIdle=>assistantWork==null&&conversations.Count==0&&pendingJournal.IsCompleted;
     async Task EndServices()
     {
-        peerReport=null;replyPing=0;checkResult="";
+        peerReport=null;lastFrame=0;replyPing=0;checkResult="";
         computerCaption=null;speechRevision=-1;
         modelWatch?.Cancel();
         await ClearServiceControl(false);

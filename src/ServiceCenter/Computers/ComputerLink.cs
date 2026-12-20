@@ -63,7 +63,7 @@ internal sealed record ComputerPair(SpeechPairing Address,byte[]? Certificate,st
     }
 }
 
-internal sealed record LinkReport(bool Model,bool Journal,bool UsingModel,bool Shared,bool Materials,int Ping,int Pong,bool ModelFailed);
+internal sealed record LinkReport(bool Model,bool Journal,bool UsingModel,bool Shared,bool Materials,int Ping,int Pong,bool ModelFailed,bool Observe=false,MachineLoad? Load=null);
 internal enum ServiceAction { LoadModel=1, UnloadModel, StartSpeech, StopSpeech,
     Inventory, Engine, QwenSmall, QwenLarge, QwenLegacy, Speech, Base, Small, CancelInstall }
 internal sealed record ServiceOrder(long Number,ServiceAction Action);

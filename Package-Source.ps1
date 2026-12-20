@@ -16,7 +16,7 @@ function Add-SourceFile([string]$file){
     if($relative -match '^tests/(smoke|check|run|test|[A-Za-z]+Probe)-[0-9a-f]{32}(/|$)'){return}
     if($Public){
         if($relative -match '(?i)(^|/)(\.github|__pycache__|\.vs|\.idea|\.vscode)(/|$)|\.(pfx|p12|key|pem|bak|tmp|pyc|log|user|suo|env)$'){return}
-        if($relative -match '^docs/' -and $relative -notmatch '^docs/(39-update-0290|40-update-0300|41-update-0301|42-update-0310|43-update-0311|44-update-0313|45-update-0314|46-update-0315|Public-README)\.md$'){return}
+        if($relative -match '^docs/' -and $relative -notmatch '^docs/(39-update-0290|40-update-0300|41-update-0301|42-update-0310|43-update-0311|44-update-0313|45-update-0314|46-update-0315|47-update-0316|Public-README)\.md$'){return}
         if($relative -match '^tests/' -and $relative -notmatch '^tests/((Update313Checks|Update311Checks|Update31Checks|Update301Checks|Update30Checks|Update29Checks|Update28Checks|Update27Checks|UnigramHostChecks|TelegramChecks)/|[^/]+\.ps1$)'){return}
         if($relative -match '^src/Unigram/Libraries/tdlib/example/' -or $relative -eq 'src/ServiceCenter/Assets/bible.jpg'){return}
         if($relative -notmatch '/' -and $relative -notmatch '^(LICENSE|\.gitignore|SOURCE-BUILD.md|build.ps1|Build-UnigramDev.ps1|Build-Win2DSource.ps1|Package-Source.ps1|Prepare-PublicBuild.ps1|Prepare-SpeechAssets.ps1|Prepare-UnigramPayload.ps1|Publish-Unigram.ps1|Publish-SpeechSender.ps1|Sign-Release.ps1)$'){return}

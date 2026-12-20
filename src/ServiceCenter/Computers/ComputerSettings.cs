@@ -13,7 +13,7 @@ public sealed partial class MainWindow
     void RefreshComputerPages(bool connection=true)
     {
         if(closingWindow)return;
-        foreach(var key in new[]{"comparison","speech","assistant"})settingsForms.Remove(key);
+        UpdateLinkBadge();foreach(var key in new[]{"comparison","speech","assistant"})settingsForms.Remove(key);
         if(connection){settingsForms.Remove("components");renderPeerCatalog=null;settingsForms.Remove("computers");refreshComputers=null;refreshComparisonSettings=null;}
         if(settingsRoot!=null&&center.Content==settingsRoot&&!settingsForms.ContainsKey(settingsCategory))
             SelectSettingsCategory(settingsCategory);
@@ -224,7 +224,7 @@ public sealed partial class MainWindow
                         "waiting"=>T("Запустите распознавание на втором ПК","Запустіть розпізнавання на другому ПК"),
                         _=>T("Выключены на втором ПК","Вимкнено на другому ПК")});
                 };
-                refreshComputers+=AddServiceControls(form,pair);
+                refreshComputers+=AddServiceControls(form,pair);AddLoadPanel(form,pair);
                 refreshComputers();
                 Heading(T("Службы и адрес","Служби й адреса"));
                 Note(T("Песни доступны сразу. Передача материалов и сравнение запускаются вручную. Для Джарвиса включите доступ на обоих ПК.",
@@ -267,6 +267,6 @@ public sealed partial class MainWindow
                     await Change(()=>Task.FromResult<ComputerPair?>(null));
             });
         }
-        form.Children.Add(error);
+        if(pair?.Saved!=true)AddLoadPanel(form,null);form.Children.Add(error);
     }
 }

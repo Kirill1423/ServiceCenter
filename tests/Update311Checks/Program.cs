@@ -182,6 +182,10 @@ static class Program
         Check(!File.Exists(FileFor(a))&&!File.Exists(FileFor(b)),"No persistent credentials before confirmation");
         Click(other,"ConfirmComputer");
         await Until(()=>Ready(main)&&Ready(other),"Single invitation establishes material channel");
+        Check(!new MachineLoad(101,1,2,null,null,null,null).Valid&&!new MachineLoad(0,3,2,null,null,null,null).Valid,"Reject invalid telemetry");
+        await Until(()=>Get<TextBlock>(main,"Load0_2").Text.Contains("%")&&Get<TextBlock>(other,"Load1_2").Text.Contains("/"),"CPU and RAM in both directions");
+        Console.WriteLine("GPU "+Get<TextBlock>(main,"Load2_2").Text+" temperature "+Get<TextBlock>(main,"Load4_2").Text);
+        Check(Get<Button>(main,"LinkBadge").Content.ToString()!.Contains("на связи"),"Online footer");
         var first=ComputerPair.Read(FileFor(a));var second=ComputerPair.Read(FileFor(b));
         Check(first.Peer=="Титры"&&second.Peer=="Проектор"&&first.Address.Key==second.Address.Key&&first.Address.Key!=old.Address.Key&&first.Invitation=="","Rotate key and save both identities");
         Check(!File.ReadAllText(FileFor(a)).Contains(first.Address.Key)&&!File.ReadAllText(b.FilePath).Contains("SCPC1-"),"Protected storage separate from profile");
@@ -192,6 +196,7 @@ static class Program
         await Until(()=>!Ready(main)&&!(bool)Field(main,"computerOnline")!&&!other.IsVisible,"Offline status and teardown");
         Check(Get<TextBlock>(main,"SongLink").Text.Contains("Нет связи")&&!Get<Button>(main,"CompareLinked").IsEnabled,"Disconnected view and controls");
         using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await Until(()=>Get<TextBlock>(main,"Load1_2").Text=="—"&&Get<Button>(main,"LinkBadge").Content.ToString()!.Contains("нет связи"),"Clear offline metrics and footer");
         bool replay=false;
         try{await new ComputerLink(old,"Replay",_=>replay=true).Run((_,_)=>Task.CompletedTask,()=>new(),(_,_)=>Task.CompletedTask,()=>Task.CompletedTask,_=>{},timeout.Token);}
         catch(Exception)when(!replay&&!timeout.IsCancellationRequested){}
@@ -258,6 +263,7 @@ static class Program
         await Until(()=>Enabled(main,"StartSpeech")&&Ready(other),"Explicit microphone permission saved");
         Click(main,"Service:StartSpeech");
         await Until(()=>Enabled(main,"StopSpeech")&&Field(main,"computerCaption") is SubtitleSnapshot{Text:"Проверка канала"},"Primary starts selected input, captions delivered");
+        await Until(()=>Get<TextBlock>(main,"Load0_2").Text.Contains("%"),"Fresh telemetry after reconnect");
         Capture(main,"service-controls");Capture(other,"service-input");
         Click(other,"Service:StopSpeech");
         await Until(()=>Enabled(main,"StartSpeech")&&fake==null,"Local operator stops remotely started microphone");
@@ -266,6 +272,10 @@ static class Program
         Click(main,"Service:StopSpeech");
         await Until(()=>Enabled(main,"StartSpeech")&&fake==null,"Primary stops locally started input");
         Check(starts==2,"No duplicated input command");
+        Click(main,"SettingsCategory:components");
+        await Until(()=>Field(other,"peerReport") is LinkReport{Observe:false},"Stop remote requests when leaving diagnostics");
+        Click(main,"LinkBadge");
+        await Until(()=>Get<TextBlock>(main,"Load1_2").Text.Contains("/"),"Footer opens diagnostics and resumes telemetry");
         Click(main,"SettingsCategory:components");Click(main,"ScanPeer");
         await Until(()=>Get<Button>(main,"PeerInstall:QwenLarge").IsVisible&&Get<Button>(main,"PeerInstall:QwenLarge").IsEnabled,"Peer inventory available");
         Check(!Get<Button>(main,"PeerInstall:QwenSmall").IsEnabled&&engine.Attempts==0,"Installed Qwen protected, inspection does not download");

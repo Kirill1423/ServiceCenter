@@ -53,14 +53,18 @@ internal sealed record ComputerPair(SpeechPairing Address,byte[]? Certificate,st
         try
         {
             var pair=JsonSerializer.Deserialize<ComputerPair>(bytes)??throw new InvalidDataException();
-            if(!pair.Saved||!SpeechPairing.LocalAddress(IPAddress.Parse(pair.Address.Host)))throw new InvalidDataException();
+            if(!pair.Saved||pair.Address==null||pair.Address.Key?.Length!=64||pair.Address.Fingerprint?.Length!=64
+                ||!pair.Address.Key.All(Uri.IsHexDigit)||!pair.Address.Fingerprint.All(Uri.IsHexDigit)
+                ||pair.Address.Port is <1024 or >65535||!IPAddress.TryParse(pair.Address.Host,out var ip)
+                ||ip.AddressFamily!=AddressFamily.InterNetwork||!SpeechPairing.LocalAddress(ip))throw new InvalidDataException();
             return pair;
         }
         finally{CryptographicOperations.ZeroMemory(bytes);}
     }
 }
 
-internal sealed record ComputerFrame(string? Songs=null,string? Model=null,SubtitleSnapshot? Caption=null,bool Journal=false)
+internal sealed record LinkReport(bool Model,bool Journal,bool UsingModel,bool Shared,bool Materials,int Ping,int Pong,bool ModelFailed);
+internal sealed record ComputerFrame(string? Songs=null,string? Model=null,SubtitleSnapshot? Caption=null,bool Journal=false,LinkReport? Report=null)
 {
     internal void Validate(IPAddress peer,bool localPrimary)
     {
@@ -82,7 +86,27 @@ internal sealed class ComputerLink(ComputerPair initial,string name,Action<Compu
 {
     internal ComputerPair Pair{get;private set;}=initial;
     readonly DateTimeOffset expires=DateTimeOffset.UtcNow.AddMinutes(10);
-    sealed record Hello(string Name,string Key,bool First);
+    sealed record Hello(string Name,string Key,bool First,bool Short=false);
+    internal Action<PairPrompt?>? Prompt{get;init;}
+    internal Action<bool>? AwaitingConfirmation{get;init;}
+    internal Action<string>? ShowCode{get;init;}
+    internal bool LoopbackOnly{get;init;}
+    async Task Approve(PairPrompt request,Socket socket,CancellationToken token)
+    {
+        if(Prompt==null)throw new AuthenticationException();
+        Prompt(request);
+        try
+        {
+            while(!request.Decision.IsCompleted)
+            {
+                await Task.WhenAny(request.Decision,Task.Delay(300,token));
+                token.ThrowIfCancellationRequested();
+                if(socket.Poll(0,SelectMode.SelectRead)&&socket.Available==0)throw new IOException();
+            }
+            if(!await request.Decision)throw new AuthenticationException();
+        }
+        finally{Prompt(null);}
+    }
     static string Clean(string value)
     {
         var name=SpeechProtocol.CleanText(value??"").Trim();
@@ -94,34 +118,67 @@ internal sealed class ComputerLink(ComputerPair initial,string name,Action<Compu
         var result=CancellationTokenSource.CreateLinkedTokenSource(token);
         result.CancelAfter(TimeSpan.FromSeconds(seconds));return result;
     }
-    async Task Authenticate(SslStream tls,X509Certificate2? cert,CancellationToken token)
+    async Task Authenticate(SslStream tls,X509Certificate2? cert,Socket socket,SpeechPairing addr,CancellationToken token)
     {
         using var timeout=Deadline(token);
         var ct=timeout.Token;
-        var addr=Pair.Address;
         bool first=!Pair.Saved;
         if(cert!=null)
         {
-            await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions{ServerCertificate=cert,EnabledSslProtocols=SslProtocols.Tls12|SslProtocols.Tls13},ct);
+            await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions{ServerCertificate=cert,EnabledSslProtocols=SslProtocols.Tls12|SslProtocols.Tls13,AllowTlsResume=!first},ct);
             var hello=await ComparisonLink.Receive<Hello>(tls,2048,ct);
-            if(hello.First!=first||hello.Key==null||!SpeechProtocol.EqualSecret(addr.Key,hello.Key)||(first&&DateTimeOffset.UtcNow>=expires))throw new AuthenticationException();
+            if(hello.First!=first||hello.Key==null||(first&&DateTimeOffset.UtcNow>=expires))throw new AuthenticationException();
             var peer=Clean(hello.Name);
+            if(hello.Short)
+            {
+                if(!first||hello.Key!=""||Prompt==null)throw new AuthenticationException();
+                var request=new PairPrompt(peer,PairPrompt.Digits(tls),false);
+                timeout.CancelAfter(TimeSpan.FromMinutes(2));
+                await ComparisonLink.Send(tls,new Hello(Clean(name),"",true,true),ct);
+                await Approve(request,socket,ct);
+                if(DateTimeOffset.UtcNow>=expires)throw new AuthenticationException();
+                timeout.CancelAfter(45000);
+                AwaitingConfirmation?.Invoke(true);
+                try
+                {
+                    await ComparisonLink.Send(tls,new Hello(Clean(name),"",true,true),ct);
+                    if(!await ComparisonLink.Receive<bool>(tls,16,ct)||DateTimeOffset.UtcNow>=expires)throw new AuthenticationException();
+                }
+                finally{AwaitingConfirmation?.Invoke(false);}
+            }
+            else if(!SpeechProtocol.EqualSecret(addr.Key,hello.Key))throw new AuthenticationException();
             if(first)
             {
                 var next=Pair with{Address=addr with{Key=ComputerPair.Secret()},Peer=peer};
                 persist(next);Pair=next;
             }
-            await ComparisonLink.Send(tls,new Hello(Clean(name),first?Pair.Address.Key:"",first),ct);
+            await ComparisonLink.Send(tls,new Hello(Clean(name),first?Pair.Address.Key:"",first,hello.Short),ct);
         }
         else
         {
+            bool quick=first&&addr.Key=="";
             await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions{
-                TargetHost=addr.Host,EnabledSslProtocols=SslProtocols.Tls12|SslProtocols.Tls13,
+                TargetHost=addr.Host,EnabledSslProtocols=quick?SslProtocols.Tls12:SslProtocols.Tls12|SslProtocols.Tls13,AllowTlsResume=!first,
                 RemoteCertificateValidationCallback=(_,remote,_,_)=>remote!=null&&SpeechProtocol.EqualSecret(remote.GetCertHashString(HashAlgorithmName.SHA256),addr.Fingerprint)
             },ct);
-            await ComparisonLink.Send(tls,new Hello(Clean(name),addr.Key,first),ct);
+            await ComparisonLink.Send(tls,new Hello(Clean(name),addr.Key,first,quick),ct);
+            if(quick)
+            {
+                var question=await ComparisonLink.Receive<Hello>(tls,2048,ct);
+                if(!question.Short||!question.First||question.Key!=""||ShowCode==null)throw new AuthenticationException();
+                timeout.CancelAfter(TimeSpan.FromMinutes(2));
+                ShowCode(PairPrompt.Digits(tls));
+                try
+                {
+                    if(await ComparisonLink.Receive<Hello>(tls,2048,ct)!=question)throw new AuthenticationException();
+                }
+                finally{ShowCode("");}
+                timeout.CancelAfter(45000);
+                await Approve(new(Clean(question.Name),"",true),socket,ct);
+                await ComparisonLink.Send(tls,true,ct);
+            }
             var reply=await ComparisonLink.Receive<Hello>(tls,2048,ct);
-            if(reply.First!=first)throw new AuthenticationException();
+            if(reply.First!=first||reply.Short!=quick)throw new AuthenticationException();
             if(first)
             {
                 if(reply.Key?.Length!=64||!reply.Key.All(Uri.IsHexDigit))throw new InvalidDataException();
@@ -133,59 +190,82 @@ internal sealed class ComputerLink(ComputerPair initial,string name,Action<Compu
     internal async Task Run(Func<IPAddress,CancellationToken,Task> begin,Func<ComputerFrame> offer,
         Func<ComputerFrame,CancellationToken,Task> receive,Func<Task> end,Action<bool> status,CancellationToken token)
     {
-        var addr=Pair.Address;
-        var ip=IPAddress.Parse(addr.Host);
         using var cert=Pair.Certificate==null?null:X509CertificateLoader.LoadPkcs12(Pair.Certificate,null,X509KeyStorageFlags.UserKeySet);
-        using var listener=cert==null?null:new TcpListener(ip,addr.Port);
-        if(listener!=null)
+        int misses=0;
+        while(!token.IsCancellationRequested)
         {
-            while(true)
+            var addr=Pair.Address;
+            var ip=IPAddress.Parse(addr.Host);
+            if(cert!=null&&Pair.Saved)ip=ComputerDiscovery.Current(ip);
+            using var listener=cert==null?null:new TcpListener(ip,addr.Port);
+            using var broadcast=CancellationTokenSource.CreateLinkedTokenSource(token);
+            if(listener!=null)
             {
-                try{listener.Start(2);break;}
+                try{listener.Start(2);}
                 catch(SocketException ex)when(Pair.Saved&&ex.SocketErrorCode==SocketError.AddressNotAvailable)
                 {
                     // Windows can restore Wi-Fi or Ethernet after startup.
-                    await Task.Delay(3000,token);
+                    await Task.Delay(3000,token);continue;
                 }
             }
+            var responder=listener!=null?ComputerDiscovery.Advertise(ip,addr.Port,()=>Pair,broadcast.Token):Task.CompletedTask;
+            try{await Connect(ip,addr,listener);}
+            finally{broadcast.Cancel();await responder;}
         }
-        while(!token.IsCancellationRequested)
+        async Task Connect(IPAddress ip,SpeechPairing addr,TcpListener? listener)
         {
-            if(!Pair.Saved&&DateTimeOffset.UtcNow>=expires)throw new TimeoutException();
-            bool started=false;
-            try
+            while(!token.IsCancellationRequested)
             {
-                using var wait=Deadline(token,5);
-                using var client=listener!=null?await listener.AcceptTcpClientAsync(wait.Token):new TcpClient(AddressFamily.InterNetwork);
-                if(listener==null)await client.ConnectAsync(ip,addr.Port,wait.Token);
-                client.NoDelay=true;
-                var peer=((IPEndPoint)client.Client.RemoteEndPoint!).Address;
-                if(!SpeechPairing.LocalAddress(peer))throw new AuthenticationException();
-                using var tls=new SslStream(client.GetStream(),false);
-                await Authenticate(tls,cert,token);
-                token.ThrowIfCancellationRequested();
-                started=true;
-                await begin(((IPEndPoint)client.Client.LocalEndPoint!).Address,token);
-                status(true);
-                while(!token.IsCancellationRequested)
+                if(!Pair.Saved&&DateTimeOffset.UtcNow>=expires)throw new TimeoutException();
+                if(listener!=null&&Pair.Saved&&!ComputerDiscovery.Current(ip).Equals(ip))return;
+                if(listener==null&&Pair.Saved&&misses>=2)
                 {
-                    using var tick=Deadline(token,15);
-                    await ComparisonLink.Send(tls,offer(),tick.Token);
-                    var frame=await ComparisonLink.Receive<ComputerFrame>(tls,24576,tick.Token);
-                    frame.Validate(peer,Pair.Primary);
-                    await receive(frame,tick.Token);
-                    await Task.Delay(450,token);
+                    misses=0;
+                    var found=await ComputerDiscovery.Find(Pair.Address,token,LoopbackOnly);
+                    ip=IPAddress.Parse((found??Pair.Address).Host);
                 }
+                bool started=false;
+                try
+                {
+                    using var wait=Deadline(token,5);
+                    using var client=listener!=null?await listener.AcceptTcpClientAsync(wait.Token):new TcpClient(AddressFamily.InterNetwork);
+                    if(listener==null)await client.ConnectAsync(ip,addr.Port,wait.Token);
+                    client.NoDelay=true;
+                    var peer=((IPEndPoint)client.Client.RemoteEndPoint!).Address;
+                    if(!SpeechPairing.LocalAddress(peer))throw new AuthenticationException();
+                    using var tls=new SslStream(client.GetStream(),false);
+                    await Authenticate(tls,cert,client.Client,Pair.Address with{Host=ip.ToString()},token);
+                    token.ThrowIfCancellationRequested();
+                    if(ip.ToString()!=Pair.Address.Host)
+                    {
+                        var moved=Pair with{Address=Pair.Address with{Host=ip.ToString()}};
+                        persist(moved);Pair=moved;
+                    }
+                    misses=0;
+                    started=true;
+                    await begin(((IPEndPoint)client.Client.LocalEndPoint!).Address,token);
+                    status(true);
+                    while(!token.IsCancellationRequested)
+                    {
+                        using var tick=Deadline(token,15);
+                        await ComparisonLink.Send(tls,offer(),tick.Token);
+                        var frame=await ComparisonLink.Receive<ComputerFrame>(tls,24576,tick.Token);
+                        frame.Validate(peer,Pair.Primary);
+                        await receive(frame,tick.Token);
+                        await Task.Delay(450,token);
+                    }
+                }
+                catch(Exception ex)when(ex is IOException or SocketException or OperationCanceledException or AuthenticationException or JsonException or InvalidDataException)
+                {
+                    if(!Pair.Primary&&!Pair.Saved&&!token.IsCancellationRequested)throw;
+                    if(!started&&listener==null)misses++;
+                }
+                finally
+                {
+                    if(started){status(false);await end();}
+                }
+                if(listener==null)await Task.Delay(2200,token);
             }
-            catch(Exception ex)when(ex is IOException or SocketException or OperationCanceledException or AuthenticationException or JsonException or InvalidDataException)
-            {
-                if(!Pair.Primary&&!Pair.Saved&&!token.IsCancellationRequested)throw;
-            }
-            finally
-            {
-                if(started){status(false);await end();}
-            }
-            if(listener==null)await Task.Delay(2200,token);
         }
     }
 }

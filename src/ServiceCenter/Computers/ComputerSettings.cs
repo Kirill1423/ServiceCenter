@@ -28,6 +28,16 @@ public sealed partial class MainWindow
     {
         void Heading(string value)=>form.Children.Add(new TextBlock{Text=value,Style=(Style)FindResource("SectionHeading"),Margin=new Thickness(3,12,3,5)});
         void Note(string value)=>form.Children.Add(Text(value,true));
+        void Manual(params FrameworkElement[] items)
+        {
+            var toggle=Button(T("Ручное подключение","Ручне підключення"),()=>{
+                var visible=items[0].Visibility!=Visibility.Visible;
+                foreach(var item in items)item.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
+            });
+            toggle.Tag="ManualComputer";
+            form.Children.Insert(form.Children.IndexOf(items[0]),toggle);
+            foreach(var item in items)item.Visibility=Visibility.Collapsed;
+        }
         Button Command(string tag,string title,Action click,bool accent=false)
         {
             var button=Button(title,click);button.Tag=tag;
@@ -57,6 +67,7 @@ public sealed partial class MainWindow
                 computerError="";computerPair=null;computerDamaged=false;
                 if(replacement!=null)StartComputer(replacement);
             }
+            catch(TimeoutException){computerError=T("Не найден единственный основной ПК. Проверьте сеть или выберите ручное подключение.","Не знайдено єдиний основний ПК. Перевірте мережу або виберіть ручне підключення.");}
             catch(Exception){computerError=T("Проверьте код, локальный адрес и доступ к папке настроек.","Перевірте код, локальну адресу й доступ до папки налаштувань.");}
             finally{computerBusy=false;form.IsEnabled=true;RefreshComputerPages();}
         }
@@ -70,60 +81,150 @@ public sealed partial class MainWindow
             else if(primary)
             {
                 Heading(T("Подключить второй компьютер","Підключити другий комп’ютер"));
-                Note(T("Выберите адрес этого ПК. Передайте код только второму оператору. Срок действия — 10 минут.",
-                       "Оберіть адресу цього ПК. Передайте код лише другому оператору. Термін дії — 10 хвилин."));
+                Note(T("Выберите адрес этого ПК. Разрешите поиск на 10 минут.",
+                       "Оберіть адресу цього ПК. Дозвольте пошук на 10 хвилин."));
                 var addresses=ComparisonAddresses();
                 var address=new ComboBox{ItemsSource=addresses,SelectedIndex=0,Margin=new Thickness(3),Tag="ComputerAddress"};
                 form.Children.Add(address);
                 Note(T("127.0.0.1 подходит только для проверки на одном ПК.","127.0.0.1 підходить лише для перевірки на одному ПК."));
-                Command("InviteComputer",T("Создать код","Створити код"),async()=>await Change(async()=>{
+                Command("InviteComputer",T("Разрешить подключение","Дозволити підключення"),async()=>await Change(async()=>{
                     var ip=IPAddress.Parse((string)address.SelectedItem);
-                    return await Task.Run(()=>ComputerPair.Invite(ip,47634));
+                    return await Task.Run(()=>ComputerPair.Invite(ip,ComputerDiscovery.Port));
                 }),true);
             }
             else
             {
-                Heading(T("Код с основного компьютера","Код з основного комп’ютера"));
+                Note(T("На основном ПК нажмите «Разрешить подключение». Здесь появятся шесть цифр.",
+                       "На основному ПК натисніть «Дозволити підключення». Тут з’являться шість цифр."));
+                Command("DiscoverComputer",T("Найти основной ПК","Знайти основний ПК"),async()=>await Change(async()=>{
+                    error.Text=T("Ищем основной ПК…","Шукаємо основний ПК…");
+                    var found=await ComputerDiscovery.Find(null,CancellationToken.None,ComputerLoopbackOnly);
+                    return found==null?throw new TimeoutException():new ComputerPair(found,null);
+                }),true);
+                var label=Text(T("Длинный код с основного ПК","Довгий код з основного ПК"),true);
+                form.Children.Add(label);
                 var code=new TextBox{MaxLength=2048,Margin=new Thickness(3),Tag="ComputerCode"};
                 form.Children.Add(code);
-                Command("JoinComputer",T("Подключиться","Підключитися"),async()=>await Change(()=>Task.FromResult<ComputerPair?>(ComputerPair.Join(code.Text))),true);
+                var join=Command("JoinComputer",T("Подключиться","Підключитися"),async()=>await Change(()=>Task.FromResult<ComputerPair?>(ComputerPair.Join(code.Text))),true);
+                Manual(label,code,join);
             }
         }
         else if(pair is {Saved:false})
         {
-            if(primary)
+            if(computerPrompt is {} request)
             {
-                Note(T("На втором ПК откройте «Настройки → Компьютеры» и вставьте этот одноразовый код.",
-                       "На другому ПК відкрийте «Налаштування → Комп’ютери» й вставте цей одноразовий код."));
-                form.Children.Add(new TextBox{Text=pair.Invitation,IsReadOnly=true,Margin=new Thickness(3),Tag="Invitation"});
-                Command("CopyComputer",T("Копировать код","Копіювати код"),()=>{
-                    try{Clipboard.SetText(pair.Invitation);}catch{error.Text=T("Выделите код и нажмите Ctrl+C.","Виділіть код і натисніть Ctrl+C.");}
-                },true);
+                Heading(request.Peer);
+                if(primary)
+                {
+                    Note(T("Введите шесть цифр со второго ПК в течение двух минут.","Введіть шість цифр з другого ПК протягом двох хвилин."));
+                    var pin=new TextBox{Tag="EnterComputerPin",MaxLength=6,FontSize=26,Margin=new Thickness(3),
+                        Width=204,HorizontalAlignment=HorizontalAlignment.Left,HorizontalContentAlignment=HorizontalAlignment.Center};
+                    form.Children.Add(pin);
+                    void Submit()
+                    {
+                        if(request.Submit(pin.Text)){pin.IsEnabled=false;return;}
+                        error.Text=pin.Text.Length==6&&pin.Text.All(char.IsAsciiDigit)
+                            ?T($"Код не совпал. Осталось попыток — {request.Attempts}",$"Код не збігається. Залишилося спроб — {request.Attempts}")
+                            :T("Введите ровно шесть цифр.","Введіть рівно шість цифр.");
+                        pin.Focus();pin.SelectAll();
+                    }
+                    pin.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;Submit();}};
+                    Command("VerifyComputerPin",T("Проверить код","Перевірити код"),Submit,true);
+                }
+                else
+                {
+                    Note(T("Подтвердите, только если вы только что ввели код на основном ПК и видите там имя этого компьютера.",
+                           "Підтвердьте, лише якщо ви щойно ввели код на основному ПК й бачите там ім’я цього комп’ютера."));
+                    Command("ConfirmComputer",T("Завершить подключение","Завершити підключення"),request.Confirm,true);
+                }
             }
-            Note(primary?T("Ожидание второго компьютера…","Очікування другого комп’ютера…"):T("Подключаемся…","Підключаємося…"));
+            else if(awaitingConfirmation)Note(T("Код принят. Завершите подключение на втором ПК.","Код прийнято. Завершіть підключення на другому ПК."));
+            else if(primary)
+            {
+                Note(T("На втором ПК нажмите «Найти основной ПК». Здесь появится поле для кода.",
+                       "На другому ПК натисніть «Знайти основний ПК». Тут з’явиться поле для коду."));
+                var invite=new TextBox{Text=pair.Invitation,IsReadOnly=true,Margin=new Thickness(3),Tag="Invitation"};
+                form.Children.Add(invite);
+                var copy=Command("CopyComputer",T("Копировать длинный код","Копіювати довгий код"),()=>{
+                    try{Clipboard.SetText(pair.Invitation);}catch{error.Text=T("Выделите код и нажмите Ctrl+C.","Виділіть код і натисніть Ctrl+C.");}
+                });
+                Manual(invite,copy);
+            }
+            else if(shortCode!="")
+            {
+                Note(T("Введите этот код на основном ПК в течение двух минут.","Введіть цей код на основному ПК протягом двох хвилин."));
+                form.Children.Add(new TextBlock{Tag="ShowComputerPin",Text=shortCode,Foreground=accent,
+                    FontSize=36,FontWeight=FontWeights.SemiBold,Margin=new Thickness(4,6,4,10)});
+            }
+            else Note(T("Подключаемся…","Підключаємося…"));
             Command("CancelComputer",T("Отменить","Скасувати"),async()=>await Change(()=>Task.FromResult<ComputerPair?>(null)));
         }
         else
         {
             if(pair!=null)
             {
-                var connection=Text("");connection.Tag="ComputerStatus";form.Children.Add(connection);
-                var songs=Text("",true);var ai=Text("",true);var captions=Text("",true);
-                form.Children.Add(songs);form.Children.Add(ai);form.Children.Add(captions);
+                var title=new DockPanel{Margin=new Thickness(0,5,0,3)};
+                var check=Button(T("Проверить связь","Перевірити зв’язок"),async()=>await CheckComputer());
+                check.Tag="CheckComputer";DockPanel.SetDock(check,Dock.Right);title.Children.Add(check);
+                var connection=Text("");connection.Tag="ComputerStatus";connection.FontWeight=FontWeights.SemiBold;
+                connection.VerticalAlignment=VerticalAlignment.Center;title.Children.Add(connection);form.Children.Add(title);
+                var result=Text("",true);result.Tag="CheckResult";form.Children.Add(result);
+                TextBlock Row(string title,string tag)
+                {
+                    var grid=new Grid{Margin=new Thickness(4,7,4,7)};
+                    grid.ColumnDefinitions.Add(new(){Width=new GridLength(2,GridUnitType.Star)});
+                    grid.ColumnDefinitions.Add(new(){Width=new GridLength(3,GridUnitType.Star)});
+                    var label=Text(title);var value=Text("",true);value.Tag=tag;
+                    label.VerticalAlignment=value.VerticalAlignment=VerticalAlignment.Center;
+                    Grid.SetColumn(value,1);grid.Children.Add(label);grid.Children.Add(value);
+                    form.Children.Add(new Border{BorderBrush=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(48,65,83)),
+                        BorderThickness=new Thickness(0,1,0,0),Child=grid});
+                    return value;
+                }
+                var songs=Row(T("Песни и материалы","Пісні й матеріали"),"SongLink");
+                var ai=Row(T("Джарвис","Джарвіс"),"ModelLink");
+                var memory=Row(T("Чат и память","Чат і пам’ять"),"JournalLink");
+                var captions=Row(T("Субтитры","Субтитри"),"CaptionLink");
+                var actions=new WrapPanel();
+                var compare=Button(T("Сравнить песни","Порівняти пісні"),OpenComparison);compare.Tag="CompareLinked";
+                actions.Children.Add(compare);
+                actions.Children.Add(Button(T("Компоненты","Компоненти"),()=>SelectSettingsCategory("components")));
+                form.Children.Add(actions);
+                var muted=songs.Foreground;
+                void Status(TextBlock item,bool ready,string value)
+                {
+                    if(item.Text!=value)item.Text=value;
+                    item.Foreground=ready?accent:muted;
+                }
                 refreshComputers=()=>{
-                    connection.Text=pair.Peer+"   ·   "+(computerOnline?T("На связи","На зв’язку"):T("Нет связи","Немає зв’язку"));
-                    string waiting=T("ожидание","очікування");
-                    songs.Text=T("Песни и материалы   ·   ","Пісні й матеріали   ·   ")+(TransferReady?T("готово","готово"):waiting);
-                    ai.Text=T("Джарвис   ·   ","Джарвіс   ·   ")+(!pair.Model?T("локально","локально"):computerModelStatus!=""?computerModelStatus:
-                        assistantRelay!=null?T("доступ открыт","доступ відкрито"):waiting);
-                    captions.Text=T("Субтитры   ·   ","Субтитри   ·   ")+((computerCaption??speechReceiver?.Buffer.Snapshot())?.State switch{
-                        "connected"=>T("идёт распознавание","триває розпізнавання"),"paused"=>T("пауза","пауза"),"waiting"=>T("запустите распознавание","запустіть розпізнавання"),
-                        _=>T("выключены","вимкнено")});
+                    bool online=computerOnline;
+                    Status(connection,online,pair.Peer+"   ·   "+(online?T("На связи","На зв’язку"):T("Нет связи","Немає зв’язку")));
+                    check.IsEnabled=!checkingComputer;
+                    result.Text=checkResult;result.Visibility=checkResult==""?Visibility.Collapsed:Visibility.Visible;
+                    string offline=T("Нет связи с другим ПК","Немає зв’язку з іншим ПК");
+                    string waiting=T("Подключаемся…","Підключаємося…");
+                    bool transfer=online&&TransferReady&&peerReport?.Materials!=false;
+                    Status(songs,transfer,!online?offline:transfer?T("Готовы к обмену","Готові до обміну"):waiting);
+                    compare.IsEnabled=online&&ComparisonConnected;
+                    bool peerAllows=peerReport?.Model??(!primary||computerModelStatus!="");
+                    bool failed=computerModelFailed||peerReport?.ModelFailed==true;
+                    bool modelReady=online&&pair.Model&&!failed&&(primary?assistantPair!=null:peerReport?.UsingModel==true);
+                    Status(ai,modelReady,!pair.Model?T("Локальный режим","Локальний режим"):!online?offline:
+                        !peerAllows?T("Включите на другом ПК","Увімкніть на іншому ПК"):
+                        failed?T("Проверьте Ollama на втором ПК","Перевірте Ollama на другому ПК"):
+                        primary?computerModelStatus!=""?computerModelStatus:waiting:
+                        modelReady?state.AssistantModel:assistantRelay!=null?T("Доступ открыт","Доступ відкрито"):computerModelStatus);
+                    bool shared=online&&(primary?sharedPair!=null:peerReport?.Shared==true);
+                    Status(memory,shared,!pair.Journal?T("Отдельно на каждом ПК","Окремо на кожному ПК"):
+                        !online?offline:shared?T("Общие на втором ПК","Спільні на другому ПК"):
+                        peerReport?.Journal==false?T("Включите на другом ПК","Увімкніть на іншому ПК"):T("Ожидаем Джарвиса","Очікуємо Джарвіса"));
+                    var caption=(computerCaption??speechReceiver?.Buffer.Snapshot())?.State;
+                    Status(captions,online&&caption=="connected",!online?offline:caption switch{
+                        "connected"=>T("Идёт распознавание","Триває розпізнавання"),"paused"=>T("Пауза","Пауза"),
+                        "waiting"=>T("Запустите распознавание на втором ПК","Запустіть розпізнавання на другому ПК"),
+                        _=>T("Выключены на втором ПК","Вимкнено на другому ПК")});
                 };
                 refreshComputers();
-                var compare=Command("CompareLinked",T("Сравнить песни","Порівняти пісні"),OpenComparison);
-                compare.IsEnabled=ComparisonConnected;
-                refreshComputers+=()=>compare.IsEnabled=ComparisonConnected;
                 Heading(T("Службы и адрес","Служби й адреса"));
                 Note(T("Песни доступны сразу. Передача материалов и сравнение запускаются вручную. Для Джарвиса включите доступ на обоих ПК.",
                     "Пісні доступні відразу. Передавання матеріалів і порівняння запускаються вручну. Для Джарвіса ввімкніть доступ на обох ПК."));
@@ -139,7 +240,7 @@ public sealed partial class MainWindow
                 var speech=primary?null:Option(T("Передавать текст субтитров на основной ПК","Передавати текст субтитрів на основний ПК"),pair.Captions);
                 if(!primary)Note(T("Откройте распознавание в разделе «Компоненты». Поле кода оставьте пустым и нажмите «Начать».",
                     "Відкрийте розпізнавання в розділі «Компоненти». Поле коду залиште порожнім і натисніть «Почати»."));
-                Note(T("Адрес основного ПК. Если он изменился, исправьте его на обоих компьютерах.","Адреса основного ПК. Якщо вона змінилася, виправте її на обох комп’ютерах."));
+                Note(T("Адрес основного ПК определяется автоматически. Если поиск недоступен, укажите его на обоих ПК.","Адреса основного ПК визначається автоматично. Якщо пошук недоступний, укажіть її на обох ПК."));
                 var address=new TextBox{Tag="LinkedComputerAddress",Text=pair.Address.Host,MaxLength=15,Margin=new Thickness(3)};
                 form.Children.Add(address);
                 if(primary)Note(T("Адреса этого ПК   ·   ","Адреси цього ПК   ·   ")+string.Join(", ",ComparisonAddresses()));

@@ -32,8 +32,8 @@ try{
     $speechVersion=[string]$sender.Project.PropertyGroup.Version
     $speech=Get-Item -LiteralPath (Join-Path $dir "ServiceCenter-SpeechSender-$speechVersion.zip") -ErrorAction SilentlyContinue
     $catalog=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'src/ServiceCenter/Components/ComponentFiles.cs') -Raw
-    if($catalog.Contains("/download/v$version/ServiceCenter-SpeechSender-")){
-        if(!$speech -or !$catalog.Contains("/download/v$version/$($speech.Name)") -or !$catalog.Contains((Get-FileHash $speech.FullName).Hash)){
+    if($catalog.Contains("/download/v$speechVersion/ServiceCenter-SpeechSender-")){
+        if(!$speech -or !$catalog.Contains("/download/v$speechVersion/$($speech.Name)") -or !$catalog.Contains((Get-FileHash $speech.FullName).Hash)){
             throw 'Speech archive does not match the catalog embedded in this version'
         }
     }
@@ -48,6 +48,8 @@ try{
             ''
         }
         $ru
+        ''
+        "[Подключение двух ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){
             ''
             "Установите распознавание в разделе «Компоненты» или распакуйте **$($speech.Name)** вручную. [Инструкция](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/44-update-0313.md)"
@@ -62,6 +64,8 @@ try{
             ''
         }
         $uk
+        ''
+        "[Підключення двох ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){
             ''
             "Установіть розпізнавання в розділі «Компоненти» або розпакуйте **$($speech.Name)** вручну. [Інструкція](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/44-update-0313.md)"

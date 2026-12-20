@@ -20,7 +20,49 @@ public sealed partial class MainWindow
     Task? localSpeechPipe;
     SubtitleSnapshot? computerCaption;
     Action? refreshComputers;
-    bool WaitingForModel=>computerPair is {Primary:true,Model:true}&&assistantPair==null;
+    PairPrompt? computerPrompt;
+    string shortCode="";
+    internal bool ComputerLoopbackOnly {get;init;}
+    bool WaitingForModel=>computerPair is {Primary:true,Model:true}&&(assistantPair==null||computerModelFailed);
+    bool awaitingConfirmation,computerModelFailed,checkingComputer;
+    LinkReport? peerReport;
+    int nextPing,replyPing;
+    long computerFrames;
+    string checkResult="";
+    CancellationTokenSource? modelWatch;
+    Task modelProbe=Task.CompletedTask;
+
+    ComputerFrame OfferServices()=>new(comparisonHost?.Code,assistantRelay?.Code,
+        speechReceiver?.Buffer.Snapshot(),shareJournalActive,
+        new(computerPair!.Model,computerPair.Journal,assistantPair!=null&&!computerModelFailed,
+            sharedPair!=null,TransferReady,nextPing,replyPing,computerModelFailed));
+
+    async Task CheckComputer()
+    {
+        if(checkingComputer||computerLife==null)return;
+        var token=computerLife.Token;
+        checkingComputer=true;
+        checkResult=T("Проверяем связь…","Перевіряємо зв’язок…");
+        refreshComputers?.Invoke();
+        long before=computerFrames;
+        int sent=++nextPing;
+        retryModel=retrySongs=default;
+        try
+        {
+            for(int i=0;i<90;i++)
+            {
+                await Task.Delay(100,token);
+                if(computerOnline&&before!=computerFrames&&(peerReport==null||peerReport.Pong==sent))
+                {
+                    checkResult=T("Получен ответ","Отримано відповідь")+" · "+DateTime.Now.ToString("HH:mm:ss");
+                    return;
+                }
+            }
+            checkResult=T("Нет ответа. Проверьте сеть и адрес основного ПК.","Немає відповіді. Перевірте мережу й адресу основного ПК.");
+        }
+        catch(OperationCanceledException){}
+        finally{checkingComputer=false;refreshComputers?.Invoke();}
+    }
 
     void InitComputerLink()
     {
@@ -35,7 +77,7 @@ public sealed partial class MainWindow
     }
     void StartComputer(ComputerPair pair)
     {
-        computerError="";
+        computerError="";checkResult="";
         computerPair=pair;
         RefreshComputerPages();
         computerLife=new();
@@ -54,26 +96,38 @@ public sealed partial class MainWindow
             var link=new ComputerLink(pair,state.ComputerName,next=>{
                 token.ThrowIfCancellationRequested();
                 next.Save(PairFile);computerPair=next;RefreshComputerPages();
-            });
-            await link.Run(BeginServices,()=>new(comparisonHost?.Code,assistantRelay?.Code,
-                    speechReceiver?.Buffer.Snapshot(),shareJournalActive),
+            }){
+                LoopbackOnly=ComputerLoopbackOnly,
+                AwaitingConfirmation=value=>{awaitingConfirmation=value;RefreshComputerPages();},
+                Prompt=value=>{computerPrompt=value;RefreshComputerPages();},
+                ShowCode=value=>{shortCode=value;RefreshComputerPages();}
+            };
+            await link.Run(BeginServices,OfferServices,
                 ReceiveServices,EndServices,online=>{computerOnline=online;refreshComputers?.Invoke();},token);
         }
         catch(Exception)when(token.IsCancellationRequested){}
         catch(Exception e)
         {
+            bool quick=computerPair is {Saved:false,Primary:false,Address.Key:""};
             if(computerPair?.Saved!=true)computerPair=null;
-            computerError=e is TimeoutException?T("Срок кода истёк. Создайте новый код.","Термін коду минув. Створіть новий код."):
+            computerError=quick?T("Подключение прервано. Повторите поиск или используйте ручное подключение.","Підключення перервано. Повторіть пошук або скористайтеся ручним підключенням."):
+                e is TimeoutException?T("Время подключения истекло. Разрешите подключение снова.","Час підключення минув. Дозвольте підключення знову."):
                 T("Нет связи. Проверьте адрес, код и доступ в локальной сети.","Немає зв’язку. Перевірте адресу, код і доступ у локальній мережі.");
             RefreshComputerPages();
         }
+        finally{shortCode="";computerPrompt=null;}
     }
     async Task BeginServices(IPAddress ip,CancellationToken token)
     {
-        computerModelStatus="";
+        computerModelStatus="";computerModelFailed=false;checkResult="";
+        modelWatch=CancellationTokenSource.CreateLinkedTokenSource(token);
         if(computerPair!.Primary)
         {
-            var host=await Task.Run(()=>new ComparisonHost(ip,state.ComparisonPort==47634?0:state.ComparisonPort,[],Path.Combine(store.DirectoryPath,"comparison-cache")),token);
+            ComparisonHost Listen(int port)=>new(ip,port,[],Path.Combine(store.DirectoryPath,"comparison-cache"));
+            int port=state.ComparisonPort==ComputerDiscovery.Port?0:state.ComparisonPort;
+            ComparisonHost host;
+            try{host=await Task.Run(()=>Listen(port),token);}
+            catch(System.Net.Sockets.SocketException)when(port!=0){host=await Task.Run(()=>Listen(0),token);}
             host.ReceiveMaterials=(stream,plans,ct)=>ListenMaterials(new MaterialChannel(stream,InboxPath,ReceiveMaterial){SupportsPlans=plans},ct);
             comparisonHost=host;
         }
@@ -94,6 +148,9 @@ public sealed partial class MainWindow
     DateTime retryModel,retrySongs;
     async Task ReceiveServices(ComputerFrame frame,CancellationToken token)
     {
+        computerFrames++;
+        if(peerReport?.Ping!=frame.Report?.Ping)retryModel=default;
+        peerReport=frame.Report;replyPing=frame.Report?.Ping??0;
         if(!computerPair!.Primary&&frame.Songs!=null&&(remoteTransfers==null||remoteTransfers.IsCompleted)&&DateTime.UtcNow>=retrySongs)
         {
             retrySongs=DateTime.UtcNow.AddSeconds(5);
@@ -115,33 +172,48 @@ public sealed partial class MainWindow
                 computerCaption=frame.Caption==null?null:frame.Caption with{Text=SpeechProtocol.CleanText(frame.Caption.Text)};
                 speechRevision=-1;
             }
-            if(WaitingForModel&&frame.Model!=null&&DateTime.UtcNow>=retryModel&&AssistantIdle)
+            if(computerPair.Model&&frame.Model!=null&&DateTime.UtcNow>=retryModel&&AssistantIdle&&modelProbe.IsCompleted)
             {
-                retryModel=DateTime.UtcNow.AddSeconds(12);
-                try
-                {
-                    using var probe=CancellationTokenSource.CreateLinkedTokenSource(token);
-                    probe.CancelAfter(4000);
-                    var model=await ModelRelay.Probe(frame.Model,probe.Token);
-                    bool share=computerPair.Journal&&frame.Journal&&model.Shared;
-                    var page=share?await ModelRelay.Sync(frame.Model,new("read"),probe.Token):null;
-                    token.ThrowIfCancellationRequested();
-                    if(!AssistantIdle)return;
-                    assistantPair=frame.Model;
-                    if(page!=null){sharedPair=frame.Model;LoadConversation(page);}
-                    computerModelStatus=model.Model;
-                    RefreshComputerPages(false);RefreshAssistant();
-                }
-                catch(Exception)when(!token.IsCancellationRequested)
-                {computerModelStatus=T("Модель недоступна. Проверьте Ollama на втором ПК.","Модель недоступна. Перевірте Ollama на другому ПК.");}
+                retryModel=DateTime.UtcNow.AddSeconds(15);
+                modelProbe=ProbeComputerModel(frame,modelWatch!.Token);
             }
+        }
+        refreshComputers?.Invoke();
+    }
+    async Task ProbeComputerModel(ComputerFrame frame,CancellationToken token)
+    {
+        // The status check must not stall live captions or the keep-alive on a slow model host.
+        try
+        {
+            using var probe=CancellationTokenSource.CreateLinkedTokenSource(token);
+            probe.CancelAfter(4500);
+            var model=await ModelRelay.Probe(frame.Model!,probe.Token);
+            bool share=computerPair!.Journal&&frame.Journal&&model.Shared;
+            var page=share&&sharedPair==null?await ModelRelay.Sync(frame.Model!,new("read"),probe.Token):null;
+            token.ThrowIfCancellationRequested();
+            if(!AssistantIdle){retryModel=default;return;}
+            bool changed=WaitingForModel||page!=null;
+            assistantPair=frame.Model;
+            if(page!=null){sharedPair=frame.Model;LoadConversation(page);}
+            computerModelStatus=model.Model;computerModelFailed=false;
+            if(changed){RefreshComputerPages(false);RefreshAssistant();}
+        }
+        catch(Exception)when(token.IsCancellationRequested){}
+        catch(Exception)
+        {
+            computerModelFailed=true;
+            computerModelStatus=T("Проверьте Ollama на втором ПК","Перевірте Ollama на другому ПК");
+            retryModel=DateTime.UtcNow.AddSeconds(7);
         }
         refreshComputers?.Invoke();
     }
     bool AssistantIdle=>assistantWork==null&&conversations.Count==0&&pendingJournal.IsCompleted;
     async Task EndServices()
     {
+        peerReport=null;replyPing=0;checkResult="";
         computerCaption=null;speechRevision=-1;
+        modelWatch?.Cancel();await modelProbe;modelWatch?.Dispose();modelWatch=null;
+        computerModelFailed=false;
         retrySongs=retryModel=default;
         bool wasShared=sharedPair!=null;
         assistantPair=sharedPair=null;shareJournalActive=false;computerModelStatus="";
@@ -157,6 +229,7 @@ public sealed partial class MainWindow
         if(life==null)return;
         life.Cancel();
         await computerTask;
+        shortCode="";computerPrompt=null;
         if(localSpeechPipe!=null)
         {
             try{await localSpeechPipe;}catch(Exception){}

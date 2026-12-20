@@ -1,4 +1,4 @@
-param([string]$Dotnet = "$PSScriptRoot\tools\dotnet\dotnet.exe",[string]$Iscc = "$PSScriptRoot\tools\inno\ISCC.exe",[switch]$PackageOnly)
+param([string]$Dotnet = "$PSScriptRoot\tools\dotnet\dotnet.exe",[string]$Iscc = "$PSScriptRoot\tools\inno\ISCC.exe",[switch]$PackageOnly,[string[]]$Only,[switch]$ListChecks)
 $ErrorActionPreference='Stop'
 $env:DOTNET_CLI_HOME=Join-Path $PSScriptRoot 'tools\cli-home'
 $env:NUGET_PACKAGES=Join-Path $PSScriptRoot 'tools\packages'
@@ -9,11 +9,20 @@ $Version=[string]$project.Project.PropertyGroup.Version
 if($Version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid application release version.'}
 $release=Join-Path $PSScriptRoot "artifacts/release-$Version"
 $app=Join-Path $release 'app'
-New-Item -ItemType Directory -Force -Path $app|Out-Null
+if(!$Only -and !$ListChecks){New-Item -ItemType Directory -Force -Path $app|Out-Null}
+if($PackageOnly -and ($ListChecks -or $PSBoundParameters.ContainsKey('Only'))){throw 'Conflicting build options'}
 if(!$PackageOnly){
     $env:SERVICECENTER_CONVERTER=Join-Path $PSScriptRoot 'tools/libreoffice/program/soffice.com'
-    & (Join-Path $PSScriptRoot 'Prepare-SpeechAssets.ps1')
-    foreach($check in @('StateChecks','WpfChecks','LibraryChecks','Stage4Checks','BibleChecks','MusicChecks','TelegramChecks','WorkspaceChecks','DesignChecks','QueueChecks','PresenterChecks','PolishChecks','UnigramBridgeChecks','UnigramCommandChecks','SpeechChecks','Update12Checks','Update13Checks','Update14Checks','Update15Checks','Update16Checks','Update17Checks','Update18Checks','Update19Checks','Update20Checks','Update21Checks','Update22Checks','Update23Checks','Update24Checks','Update25Checks','Update26Checks','Update27Checks','Update28Checks','Update29Checks','Update30Checks','Update301Checks','Update31Checks','Update311Checks','Update313Checks')){
+
+    $suites=@('StateChecks','WpfChecks','LibraryChecks','Stage4Checks','BibleChecks','MusicChecks','TelegramChecks','WorkspaceChecks','DesignChecks','QueueChecks','PresenterChecks','PolishChecks','UnigramBridgeChecks','UnigramCommandChecks','SpeechChecks','Update12Checks','Update13Checks','Update14Checks','Update15Checks','Update16Checks','Update17Checks','Update18Checks','Update19Checks','Update20Checks','Update21Checks','Update22Checks','Update23Checks','Update24Checks','Update25Checks','Update26Checks','Update27Checks','Update28Checks','Update29Checks','Update30Checks','Update301Checks','Update31Checks','Update311Checks','Update313Checks')
+    if($ListChecks){return $suites}
+    if($PSBoundParameters.ContainsKey('Only')){
+        if(!$Only -or @($Only | Where-Object {$_ -notin $suites}).Count){throw 'Unknown or empty test selection'}
+        $suites=@($suites | Where-Object {$_ -in $Only})
+    }
+    if(!$Only -or 'SpeechChecks' -in $suites -or 'Update313Checks' -in $suites){& (Join-Path $PSScriptRoot 'Prepare-SpeechAssets.ps1')}
+    foreach($check in $suites){
+        Write-Output "Checking $check"
         if(!(Test-Path "$PSScriptRoot/tests/$check/$check.csproj") -and (Test-Path "$PSScriptRoot/source-pins/unigram-submodule-pins.txt")){continue}
         & $Dotnet restore "$PSScriptRoot/tests/$check/$check.csproj" --configfile $nugetConfig -p:NuGetAudit=false
         if($LASTEXITCODE -ne 0){throw "$check restore failed"}
@@ -21,6 +30,7 @@ if(!$PackageOnly){
         if($LASTEXITCODE -ne 0){throw "$check failed"}
     }
 }
+if($Only){return}
 & $Dotnet restore "$PSScriptRoot\src\ServiceCenter\ServiceCenter.csproj" -r win-x64 --configfile $nugetConfig -p:NuGetAudit=false
 if($LASTEXITCODE -ne 0){throw 'Publish restore failed'}
 & $Dotnet publish "$PSScriptRoot\src\ServiceCenter\ServiceCenter.csproj" --no-restore -c Release -r win-x64 --self-contained true -o $app

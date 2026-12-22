@@ -259,6 +259,15 @@ public static class ServiceCenterIntegration
         if(service.AuthorizationState is not AuthorizationStateReady)throw new InvalidOperationException("Сначала войдите в Telegram.");
         if(command.Kind.StartsWith("assistant",StringComparison.Ordinal))
             return await service.AssistantCommand(window,command,token).ConfigureAwait(false);
+        if(command.Kind=="openJarvisChat")
+        {
+            var bot=command.Data.Deserialize<OpenJarvisChat>(BridgeProtocol.JsonOptions)!;
+            if(await service.SendAsync(new SearchPublicChat(bot.Username)).ConfigureAwait(false) is not Chat { Type: ChatTypePrivate person } chat||
+                person.UserId!=bot.BotId||service.GetUser(person.UserId)?.Type is not UserTypeBot)
+                throw new InvalidOperationException("Проверьте имя и ID бота в настройках Джарвиса.");
+            token.ThrowIfCancellationRequested();
+            command=CommandProtocol.Create("openNoticeChat",new OpenNoticeChat(service.SessionId,chat.Id));
+        }
         if(command.Kind=="openNoticeChat")
         {
             var target=command.Data.Deserialize<OpenNoticeChat>(BridgeProtocol.JsonOptions)!;

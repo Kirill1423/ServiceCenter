@@ -55,7 +55,7 @@ static partial class JarvisChecks
                         Check(results.Count>0,"Online reference "+results.First().Url);
                     }
                 }
-                else {Parse();await PhoneAccess();await Model();await Window(args.Contains("--live"));}
+                else {Parse();await ExportRecovery();await PhoneAccess();await Model();await Window(args.Contains("--live"));}
             }
             catch(Exception ex){failure=ex;}
             finally{PresentationLoader.CleanProfile();app.Shutdown();}
@@ -63,6 +63,21 @@ static partial class JarvisChecks
         app.Run();
         if(failure!=null){Console.Error.WriteLine(failure);return 1;}
         Console.WriteLine("UPDATE 0.30.0 CHECKS PASSED");return 0;
+    }
+    static async Task ExportRecovery()
+    {
+        int calls=0,restarts=0;
+        var result=await PresentationLoader.ExportWithRecovery(()=>++calls==1?throw new IOException():Task.FromResult(new[]{"note"}),()=>restarts++,default);
+        Check(calls==2&&restarts==1&&result.Single()=="note","Private renderer recovers once, returns notes");
+        calls=restarts=0;
+        try{await PresentationLoader.ExportWithRecovery(()=>{calls++;throw new IOException();},()=>restarts++,default);}
+        catch(IOException){}
+        Check(calls==2&&restarts==1,"Failed conversion cannot retry forever");
+        using var cancel=new CancellationTokenSource();
+        calls=restarts=0;
+        try{await PresentationLoader.ExportWithRecovery(()=>{calls++;cancel.Cancel();throw new IOException();},()=>restarts++,cancel.Token);}
+        catch(IOException){}
+        Check(calls==1&&restarts==0,"Cancellation prevents restarting the renderer");
     }
     static void Parse()
     {
@@ -221,7 +236,7 @@ static partial class JarvisChecks
             {BaseAddress=new("http://127.0.0.1:11439/"),Timeout=TimeSpan.FromMinutes(4)};
         MainWindow Start()=>new(store){Top=-24000,Left=-24000,ShowInTaskbar=false,ShowActivated=false,OutputDisplays=()=>[],TrialModel=name=>new LocalModel(name,client)};
         var w=Start();w.Show();await Task.Delay(300);await PhoneWindow(w,live);
-        Click(Get<Button>(w,"assistantPin"));w.UpdateLayout();
+        Click(((DockPanel)Get<Button>(w,"phonePin").Parent).Children.OfType<Button>().Single(b=>Equals(b.Tag,"LocalJarvis")));w.UpdateLayout();
         var panel=Get<DockPanel>(w,"assistantPanel");
         Check(panel.IsVisible&&Get<StackPanel>(w,"assistantTools").Children.Count==0,"Pinned chat without task buttons");
         async Task Send(string text)
@@ -443,7 +458,10 @@ static partial class JarvisChecks
         var next=Start();next.Show();await Task.Delay(250);
         Check(Get<JournalPage>(next,"jarvisPage").Messages.Any(line=>!line.Dialogue&&line.Text.Contains("Остановлено · 1 / 3")),"Partial report saved without model instructions");
         Check(Get<List<Turn>>(next,"dialogTurns").Count==2,"Attachments and external messages excluded from conversational context");
-        Check(Get<JournalPage>(next,"jarvisPage").Notes.Length==1&&Get<StackPanel>(next,"chatLog").Children.Count>10&&sent.Count==totalSent,"Restore history and memory without replay");
+        var notes=Get<JournalPage>(next,"jarvisPage").Notes;
+        Check(notes.Length==(live?1:2)&&notes.Any(n=>n.Text.Contains("Иван"))&&(live||notes.Any(n=>n.Text=="хор в 12")),"Exact PC and phone notes after restart");
+        Check(Get<StackPanel>(next,"chatLog").Children.Count>10&&sent.Count==totalSent,"Restore history and memory without replay");
+        Check(Get<JarvisBotSession?>(next,"phoneBot")==null&&Get<Button>(next,"phonePin").Parent is DockPanel{Parent:Grid},"Pinned bot retained, session stays off on restart");
         next.Close();
     }
 }

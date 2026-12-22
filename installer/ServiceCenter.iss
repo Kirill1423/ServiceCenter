@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.32.2"
+  #define AppVersion "0.32.3"
 #endif
 #ifndef AppPayload
   #define AppPayload "..\artifacts\release-" + AppVersion + "\app"

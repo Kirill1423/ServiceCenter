@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 [CmdletBinding()]
-param([string]$Payload=(Join-Path $PSScriptRoot 'artifacts/Unigram-0.30.0'))
+param([string]$Payload=(Join-Path $PSScriptRoot 'artifacts/Unigram-0.32.3'))
 $ErrorActionPreference='Stop'
 $root=$PSScriptRoot
 $env:DOTNET_CLI_HOME=Join-Path $root 'tools/cli-home'

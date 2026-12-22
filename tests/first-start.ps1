@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-param([string]$App=(Join-Path $PSScriptRoot '../artifacts/release-0.32.2/app/ServiceCenter.exe'))
+param([string]$App=(Join-Path $PSScriptRoot '../artifacts/release-0.32.3/app/ServiceCenter.exe'))
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $folder=Join-Path $PSScriptRoot ('../artifacts/first-start-'+[Guid]::NewGuid().ToString('N'))

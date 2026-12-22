@@ -1,9 +1,9 @@
-ServiceCenter 0.32.2 includes an adapted Unigram client.
+ServiceCenter 0.32.3 includes an adapted Unigram client.
 ServiceCenter and the Unigram adaptation are licensed under GNU GPL version 3.
 See LICENSE.txt and Unigram/licenses for copyright and dependency notices.
 
-The matching source archive is ServiceCenter-Source-0.32.2.zip, delivered
-alongside ServiceCenter-Setup-0.32.2.exe in the project's artifacts folder.
+The matching source archive is ServiceCenter-Source-0.32.3.zip, delivered
+alongside ServiceCenter-Setup-0.32.3.exe in the project's artifacts folder.
 Keep both files together when giving this build to another person.
 The archive contains application sources, the modified client and its
 submodules, build scripts, pinned dependency revisions and build instructions.

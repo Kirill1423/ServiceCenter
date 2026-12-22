@@ -247,6 +247,21 @@ public static partial class PresentationLoader
         return await ConvertSlides(path,folder,converter,digest,cancellation).ConfigureAwait(false);
     }
 
+    // A private Impress process may stop during startup or while exporting a snapshot.
+    // Retry only the read-only export. File edits, cache commits and cancellations never replay.
+    internal static async Task<string[]> ExportWithRecovery(Func<Task<string[]>> export,Action restart,CancellationToken token)
+    {
+        long start=Environment.TickCount64;
+        try{return await export().ConfigureAwait(false);}
+        catch(IOException)when(!token.IsCancellationRequested&&Environment.TickCount64-start<20000)
+        {
+            token.ThrowIfCancellationRequested();
+            restart();
+            token.ThrowIfCancellationRequested();
+            return await export().ConfigureAwait(false);
+        }
+    }
+
     static async Task<string> ConvertSlides(string path,string folder,string converter,string digest,CancellationToken token)
     {
         string pdf=Path.Combine(folder,"slides.pdf");
@@ -260,9 +275,20 @@ public static partial class PresentationLoader
             try
             {
                 using var snapshot=await Snapshot.Create(path,digest,token).ConfigureAwait(false);
-                var notes=await RunOfficeAsync(converter,snapshot.Name,token,-1,"",pending).ConfigureAwait(false);
+                async Task<string[]> Export()
+                {
+                    var cues=await RunOfficeAsync(converter,snapshot.Name,token,-1,"",pending).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    if(!File.Exists(pending)||new FileInfo(pending).Length==0)throw new IOException("Не удалось подготовить слайды.");
+                    return cues;
+                }
+                var notes=await ExportWithRecovery(Export,()=>{
+                    KillOffice();
+                    if(File.Exists(pending))File.Delete(pending);
+                    token.ThrowIfCancellationRequested();
+                    StartOffice(converter);
+                },token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                if(!File.Exists(pending)||new FileInfo(pending).Length==0)throw new IOException("Не удалось подготовить слайды.");
                 File.Move(pending,pdf,true);
                 RememberNotes(digest,notes);
                 return pdf;

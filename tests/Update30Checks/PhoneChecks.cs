@@ -134,8 +134,10 @@ static partial class JarvisChecks
             Console.WriteLine("LIVE PHONE "+answer);
             Check(answer.Contains("60")&&mock.Sent.Last().GetProperty("chat_id").GetInt64()==10,"Local model replies to requesting operator");
         }
+        else await Assignments(w,mock);
+        int count=mock.Sent.Count;
         Call("SetService",false);
-        Check(Get<JarvisBotSession?>(w,"phoneBot")==null&&mock.Sent.Count==(live?3:1),"Silent service shutdown");
+        Check(Get<JarvisBotSession?>(w,"phoneBot")==null&&mock.Sent.Count==count,"Silent service shutdown");
         Call("Presenter");
     }
 }

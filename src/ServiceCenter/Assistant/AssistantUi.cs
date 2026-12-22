@@ -8,7 +8,7 @@ namespace ServiceCenter;
 
 public sealed partial class MainWindow
 {
-    Button assistantPin=null!,assistantSend=null!,assistantOptions=null!,assistantErase=null!;
+    Button phonePin=null!,assistantPin=null!,assistantSend=null!,assistantOptions=null!,assistantErase=null!;
     TextBlock assistantTitle=null!,assistantLine=null!,assistantPrompt=null!;
     TextBox assistantInput=null!;
     DockPanel assistantPanel=null!;
@@ -37,6 +37,19 @@ public sealed partial class MainWindow
         assistantPin.Tag="AssistantPin";assistantPin.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         assistantPin.Padding=new Thickness(9,6,9,6);assistantPin.Margin=new Thickness(3,0,3,4);
         var pin=new DockPanel();
+        LoadPhoneBot();
+        phonePin=Button("",()=>_=OpenPhoneChat());
+        phonePin.Tag="JarvisBotPin";
+        phonePin.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+        phonePin.Padding=new Thickness(9,6,9,6);phonePin.Margin=new Thickness(3,0,3,4);
+        var phoneRow=new DockPanel();
+        phoneRow.Children.Add(JarvisIcon());
+        var local=Button("PC",()=>OpenAssistant(!assistantOpen));
+        local.Tag="LocalJarvis";local.ToolTip=T("Встроенный чат на ПК","Вбудований чат на ПК");
+        DockPanel.SetDock(local,Dock.Right);
+        var pins=new DockPanel();pins.Children.Add(local);pins.Children.Add(phonePin);
+        phonePin.Content=phoneRow;
+
         var star=JarvisIcon();
         pin.Children.Add(star);
         var mark=new TextBlock{Text="",FontFamily=new FontFamily("Segoe MDL2 Assets"),Foreground=muted,VerticalAlignment=VerticalAlignment.Center};
@@ -89,6 +102,26 @@ public sealed partial class MainWindow
     void RefreshAssistant()
     {
         if(assistantPin==null)return;
+        bool linked=botAccess!=null;
+        var pins=(DockPanel)phonePin.Parent;
+        if(unigramView.Parent is Grid host)
+        {
+            UIElement rowToShow=linked?pins:assistantPin;
+            UIElement previous=linked?assistantPin:pins;
+            if(host.Children.Contains(previous))
+            {
+                host.Children.Remove(previous);
+                host.Children.Insert(0,rowToShow);
+            }
+        }
+        if(botAccess is {} bot)
+        {
+            var row=(DockPanel)phonePin.Content;
+            if(row.Children.Count==1)row.Children.Add(new TextBlock{FontWeight=FontWeights.SemiBold,
+                VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis});
+            ((TextBlock)row.Children[1]).Text=AssistantName+" · Telegram";
+            phonePin.ToolTip="@"+bot.Username;
+        }
         assistantTitle.Text=assistantOpen?"←  Telegram":AssistantName;
         assistantLine.Text=assistantOpen?T("Вернуться к чатам","Повернутися до чатів"):
             assistantUnread?T("Получен ответ","Отримано відповідь"):

@@ -73,6 +73,7 @@ public sealed partial class MainWindow
                 grants[key]=check;options.Children.Add(check);
             }
             Grant(BotRights.Chat,T("Диалог","Діалог"));Grant(BotRights.Status,T("Состояние ПК","Стан ПК"));
+            Grant(BotRights.Send,T("Переписка и общие поручения","Листування та спільні доручення"));
             body.Children.Add(options);
             var actions=new WrapPanel();
             void Change(BotPerson? next)

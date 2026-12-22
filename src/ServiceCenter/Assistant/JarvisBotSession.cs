@@ -7,7 +7,7 @@ namespace ServiceCenter.Assistant;
 internal sealed record BotRequest(BotPerson Person,string Key,DateTimeOffset Created);
 
 // Owned by the WPF dispatcher. Each start creates a fresh cursor, approvals and private conversations.
-internal sealed class JarvisBotSession(JarvisBotApi api,JarvisBotAccess access,string file,bool uk,
+internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess access,string file,bool uk,
     Func<bool> enabled,Action<string> state,Action<BotPerson?> refresh,
     Func<Turn[],CancellationToken,Task<string>> ask,Func<string> status,Func<string> facts)
 {
@@ -22,10 +22,11 @@ internal sealed class JarvisBotSession(JarvisBotApi api,JarvisBotAccess access,s
     bool Active=>!life.IsCancellationRequested&&enabled();
     internal void Stop()
     {
-        Ready=false;life.Cancel();pending.Clear();conversations.Clear();
+        Ready=false;life.Cancel();offers.Clear();assignments.Clear();pending.Clear();conversations.Clear();
     }
     internal void Forget(long id)
     {
+        Invalidate(id);
         if(jobs.TryGetValue(id,out var task))task.Cancel();
         conversations.Remove(id);pending.Remove(id);
     }
@@ -95,6 +96,12 @@ internal sealed class JarvisBotSession(JarvisBotApi api,JarvisBotAccess access,s
             if(!q.TryGetProperty("from",out var sender)||!q.TryGetProperty("message",out var msg)||
                 !msg.TryGetProperty("chat",out var dest)||Str(dest,"type")!="private"||Num(dest,"id")!=Num(sender,"id"))return;
             long actor=Num(sender,"id");
+            var data=Str(q,"data");
+            if(data.StartsWith("send:")||data.StartsWith("discard:")||data.StartsWith("view:")||data.StartsWith("stop:"))
+            {
+                await api.Acknowledge(Str(q,"id"),AssignmentClick(actor,data),ct);
+                return;
+            }
             var parts=Str(q,"data").Split(':');
             var req=parts.Length==2&&parts[0] is "yes" or "no"?pending.Values.FirstOrDefault(x=>x.Key==parts[1]):null;
             bool ok=req!=null&&access.User(actor)?.Admin==true&&Decide(req,parts[0]=="yes",actor);
@@ -132,15 +139,16 @@ internal sealed class JarvisBotSession(JarvisBotApi api,JarvisBotAccess access,s
         {
             await Tell(id,person.Has(BotRights.Status)?status():Denied());return;
         }
+        if(text.Length is >0 and <=3500&&await AssignmentText(person,text))return;
         if(!person.Has(BotRights.Chat)){await Tell(id,Denied());return;}
         if(text.Length==0||text.StartsWith('/')||text.Length>3500)
-        {await Tell(id,T("Сейчас доступен текстовый диалог и /status.","Зараз доступні текстовий діалог і /status."));return;}
+        {await Tell(id,T("Доступны текстовые запросы. Команды — /help.","Доступні текстові запити. Команди — /help."));return;}
         if(jobs.ContainsKey(id)||jobs.Count>=3){await Tell(id,T("Ещё готовлю ответ. Повторите позже.","Ще готую відповідь. Повторіть пізніше."));return;}
         _=Answer(id,text);
     }
     string Welcome(BotPerson p)=>T("Доступ открыт","Доступ відкрито")+" · "+p.Name+"\n"+
-        T("Сэр, доступен диалог. /status — состояние ПК. Команды управления пока отключены.",
-          "Сер, доступний діалог. /status — стан ПК. Команди керування поки вимкнені.");
+        T("Сэр, /status — состояние ПК, /tasks — поручения, /memory — общие заметки. Попробуйте «Попроси у Богдана список песен на завтра». Отправка только после выбора адресата.",
+          "Сер, /status — стан ПК, /tasks — доручення, /memory — спільні нотатки. Спробуйте «Запитай у Богдана список пісень на завтра». Надсилання лише після вибору адресата.");
     string Denied()=>T("Недостаточно прав.","Недостатньо прав.");
     internal bool Decide(BotRequest request,bool allow,long actor,bool admin=false)
     {

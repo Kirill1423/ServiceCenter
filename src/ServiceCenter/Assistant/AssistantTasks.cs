@@ -7,7 +7,7 @@ namespace ServiceCenter.Assistant;
 
 public sealed class AssistantTasks(Func<string,object,CancellationToken,Task<JsonElement>> send)
 {
-    public static bool IsRequest(string text)=>Regex.IsMatch(text,@"(?i)^(?:пожалуйста[ ,]+|будь ласка[ ,]+)?(?:попроси|попросіть|уточни|запитай|спроси|напиши в (?:телеграм|тг|telegram))\b");
+    public static bool IsRequest(string text)=>Regex.IsMatch(text,@"(?i)^(?:пожалуйста[ ,]+|будь ласка[ ,]+)?(?:попроси|попросіть|узнай|дізнайся|спитай|уточни|запитай|спроси|напиши в (?:телеграм|тг|telegram))\b");
     public static bool IdentityQuestion(string text)=>Regex.IsMatch(BibleText.Normalize(text),
         @"^(?:(?:привет|привіт|а|это|це|ты|ти|вы|ви|точно|что|хто|кто|же|таки|не|случайно|випадково|вообще) )*(?:бот|робот|ии|ші|ai|человек|людина|нейросеть|нейромережа|чат гпт|chatgpt|искусственный интеллект|штучний інтелект)(?: (?:что ли|или бот|чи бот|пишет|пише|да|так))?$|^(?:а )?(?:кто ты|ты кто|вы кто|кто вы|хто ти|ти хто|хто ви|ви хто|кто это пишет|хто це пише)$");
     public static string ListQuestion(bool uk,int hour,string? day=null)

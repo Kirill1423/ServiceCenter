@@ -16,16 +16,16 @@ public sealed partial class MainWindow
         int exact=groups.Count(g=>g.Variants.Count==1&&g.Variants[0].Score==1);
         return (exact,groups.Count-exact-missing.Length,missing);
     }
-    async Task ReviewJarvisList(StackPanel card,IReadOnlyList<string> titles,CancellationToken token)
+    async Task ReviewJarvisList(StackPanel? card,IReadOnlyList<string> titles,CancellationToken token,Action<string>? summary=null)
     {
         var report=Text(T("Проверяю названия…","Перевіряю назви…"),true);
-        report.Tag="ListReport";card.Children.Add(report);
+        report.Tag="ListReport";card?.Children.Add(report);
         var session=telegram;
         var scope=state.TelegramSongChats.Distinct().ToArray();
         var queued=state.SongQueue.ToArray();
         long epoch=journalSession;
         bool online=session?.Ready==true&&scope.Length>0;
-        bool Current()=>!closingWindow&&epoch==journalSession&&card.Parent is Border b&&chatLog.Children.Contains(b);
+        bool Current()=>!closingWindow&&epoch==journalSession&&(card==null||card.Parent is Border b&&chatLog.Children.Contains(b));
         bool SameScope()=>session==telegram&&session?.Ready==true&&scope.ToHashSet().SetEquals(state.TelegramSongChats);
         var stale=T("Чаты изменились. Повторите поиск.","Чати змінилися. Повторіть пошук.");
         try
@@ -84,7 +84,7 @@ public sealed partial class MainWindow
             if(warning!="")lines.Add(warning);
             if(found.Errors.Count>0||found.Limited)lines.Add(T("Поиск в Telegram неполный.","Пошук у Telegram неповний."));
             report.Text=string.Join("\n",lines);
-            if(totals.Exact+totals.Review==0)return;
+            if(card==null||totals.Exact+totals.Review==0)return;
             var body=new StackPanel();
             var rows=SongMatchCards(titles,found,body);
             var expand=new Expander{Header=T("Выбрать песни","Вибрати пісні"),Content=body,Tag="JarvisList"};
@@ -139,5 +139,6 @@ public sealed partial class MainWindow
         }
         catch(OperationCanceledException){report.Text=T("Поиск остановлен.","Пошук зупинено.");}
         catch(Exception){report.Text=T("Поиск прерван. Проверьте подключение и повторите поиск.","Пошук перервано. Перевірте підключення й повторіть пошук.");}
+        finally{summary?.Invoke(report.Text);}
     }
 }

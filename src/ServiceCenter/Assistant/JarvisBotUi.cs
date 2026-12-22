@@ -42,7 +42,7 @@ public sealed partial class MainWindow
                 if(person!=null)ShowNotice(NoticeLevel.Warning,AssistantName,T("Запрос доступа · ","Запит доступу · ")+person.Name,
                     actionLabel:T("Проверить","Перевірити"),action:AssistantPreferences);
             },AskModel,()=>state.ComputerName+"\n"+OutputLabel()+"\n"+T("В очереди","У черзі")+" · "+state.SongQueue.Count,
-            ()=>string.Join("\n",jarvisPage.Notes.Select(x=>x.Text)));
+            ()=>string.Join("\n",jarvisPage.Notes.Select(x=>x.Text))){Prepare=PhoneDraft,Remember=PhoneRemember};
         botNote=T("Подключение…","З’єднання…");refreshBotPanel?.Invoke();
         try{await session.Run();}
         catch(OperationCanceledException){}
@@ -59,7 +59,7 @@ public sealed partial class MainWindow
         var encoder=new JpegBitmapEncoder{QualityLevel=95};encoder.Frames.Add(BitmapFrame.Create(image));
         using var data=new MemoryStream();encoder.Save(data);return data.ToArray();
     }
-    void BotSettings(StackPanel form)
+    void LoadPhoneBot()
     {
         if(!botRead)
         {
@@ -67,6 +67,10 @@ public sealed partial class MainWindow
             try{if(File.Exists(BotFile))botAccess=JarvisBotAccess.Load(BotFile);}
             catch(Exception e){botNote=BotError(e);}
         }
+    }
+    void BotSettings(StackPanel form)
+    {
+        LoadPhoneBot();
         var panel=new StackPanel{Tag="BotSettings",Background=bg,Margin=new Thickness(3,4,3,12)};form.Children.Add(panel);
         var field=new PasswordBox{Tag="BotToken",MaxLength=165,Background=bg,Foreground=fg,BorderBrush=muted,
             Padding=new Thickness(9,7,9,7),Margin=new Thickness(3),ToolTip="BotFather · API token"};
@@ -87,7 +91,7 @@ public sealed partial class MainWindow
             if(botAccess is {} previous&&previous.BotId!=id)
             {botNote=T("Другой бот. Сначала отвяжите текущего.","Інший бот. Спочатку від’єднайте поточного.");return;}
             var config=botAccess?.Connect(id,name,token)??new JarvisBotAccess(id,name,token);
-            config.Save(BotFile);botAccess=config;botNote=T("Подключён","Підключено");
+            config.Save(BotFile);botAccess=config;RefreshAssistant();botNote=T("Подключён","Підключено");
         }
         void Draw()
         {
@@ -119,7 +123,7 @@ public sealed partial class MainWindow
                     else Add(T("Начать служение…","Почати служіння…"),"BotService",ShowService);
                 }
                 else Add(T("Остановить бота","Зупинити бота"),"BotStop",StopPhoneBot);
-                Add(T("Открыть чат","Відкрити чат"),"BotOpen",()=>TelegramOpenLink("https://t.me/"+config.Username));
+                Add(T("Открыть чат","Відкрити чат"),"BotOpen",()=>_=OpenPhoneChat());
                 panel.Children.Add(actions);
                 panel.Children.Add(Text(T("Включите бота во время служения и отправьте /start в личном чате. Завершение служения отключит бота. Старые сообщения пропускаются.",
                     "Увімкніть бота під час служіння й надішліть /start у приватному чаті. Завершення служіння вимкне бота. Старі повідомлення пропускаються."),true));
@@ -144,7 +148,7 @@ public sealed partial class MainWindow
                 Add(T("Отвязать…","Від’єднати…"),"BotRemove",()=>{
                     if(!AppDialogs.Confirm(this,T("Отвязать бота?","Від’єднати бота?"),
                         T("Токен, список доступа и журнал бота будут удалены с ПК.","Токен, список доступу й журнал бота буде видалено з ПК."),()=>{},state.Language=="uk"))return;
-                    try{File.Delete(BotFile);botAccess=null;field.Clear();botNote="";}
+                    try{File.Delete(BotFile);botAccess=null;RefreshAssistant();field.Clear();botNote="";}
                     catch(Exception e){botNote=BotError(e);}Draw();
                 });
             }

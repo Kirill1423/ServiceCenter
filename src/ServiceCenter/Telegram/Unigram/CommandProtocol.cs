@@ -16,6 +16,7 @@ public sealed record ClientResult(Guid Id,bool Success,JsonElement Data,string? 
 // Only the explicitly launched client and owner use this channel. It cannot send
 // arbitrary TDLib requests. Text delegation is separate and restricted to a chosen private chat.
 public sealed record ShareMaterial(string? Path,string? Text);
+public sealed record OpenJarvisChat(long BotId,string Username);
 public sealed record ContactSearch(string Query);
 public sealed record AssistantContact(int Account,long Owner,long ChatId,string Title);
 public sealed record Delegation(Guid TaskId,AssistantContact Contact,string Question);
@@ -59,6 +60,12 @@ public static class CommandProtocol
         {
             if(command.Data.Deserialize<TaskTicket>(BridgeProtocol.JsonOptions) is not {Account:>=0,Owner:>0} ticket||ticket.TaskId==Guid.Empty)
                 throw new InvalidDataException("Invalid task.");
+        }
+        else if(command.Kind=="openJarvisChat")
+        {
+            if(command.Data.Deserialize<OpenJarvisChat>(BridgeProtocol.JsonOptions) is not { BotId:>0,Username.Length:>=5 and <=32 } target||
+                !System.Text.RegularExpressions.Regex.IsMatch(target.Username,@"\A[A-Za-z0-9_]+\z"))
+                throw new InvalidDataException("Invalid bot target.");
         }
         else if(command.Kind=="openNoticeChat")
         {

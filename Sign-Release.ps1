@@ -49,7 +49,7 @@ try{
         }
         $ru
         ''
-        "[Джарвис · переписка и список песен](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/49-update-0321.md)"
+        "[Джарвис в Telegram · подключение](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/50-update-0322.md)"
         "[Подключение двух ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){
             ''
@@ -66,7 +66,7 @@ try{
         }
         $uk
         ''
-        "[Джарвіс · листування та список пісень](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/49-update-0321.md)"
+        "[Джарвіс у Telegram · підключення](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/50-update-0322.md)"
         "[Підключення двох ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){
             ''

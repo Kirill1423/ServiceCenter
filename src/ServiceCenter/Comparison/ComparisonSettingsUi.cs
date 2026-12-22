@@ -150,6 +150,7 @@ public sealed partial class MainWindow
             }
             state.Standalone=role.SelectedIndex==2;
             state.ComparisonPrimary=main||state.Standalone;
+            if(!state.ComparisonPrimary)StopPhoneBot();else refreshBotPanel?.Invoke();
             if(!TryPersist())return false;
             settingsForms.Remove("computers");
             RefreshComputerSummary();

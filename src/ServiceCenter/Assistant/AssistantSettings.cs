@@ -26,6 +26,8 @@ public sealed partial class MainWindow
         form.Children.Add(Text(T("Поиск идёт по выбранному переводу. Субтитры остаются на компьютере оператора. Подсказка открывает предпросмотр.",
             "Пошук іде за обраним перекладом. Субтитри залишаються на комп’ютері оператора. Підказка відкриває попередній перегляд."),true));
         void Heading(string title)=>form.Children.Add(new TextBlock{Text=title,Style=(Style)FindResource("SectionHeading"),Margin=new Thickness(3,16,3,6)});
+        Heading(T("Джарвис · Telegram-бот","Джарвіс · Telegram-бот"));
+        BotSettings(form);
         Heading(T("Джарвис · история и память","Джарвіс · історія та пам’ять"));
         form.Children.Add(Text(T("Чат сохраняется в профиле Windows. Роли и предпочтения меняйте в памяти или командой «Запомни…».",
             "Чат зберігається в профілі Windows. Ролі й уподобання змінюйте в пам’яті або командою «Запам’ятай…»."),true));

@@ -16,7 +16,7 @@ using ServiceCenter.Assistant;
 using ServiceCenter.Telegram;
 using ServiceCenter.Telegram.Unigram;
 
-static class JarvisChecks
+static partial class JarvisChecks
 {
     static readonly string root=Path.Combine(Path.GetTempPath(),"JarvisTests-"+Guid.NewGuid().ToString("N"));
     static T Get<T>(object o,string name)=>(T)o.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(o)!;
@@ -55,7 +55,7 @@ static class JarvisChecks
                         Check(results.Count>0,"Online reference "+results.First().Url);
                     }
                 }
-                else {Parse();await Model();await Window(args.Contains("--live"));}
+                else {Parse();await PhoneAccess();await Model();await Window(args.Contains("--live"));}
             }
             catch(Exception ex){failure=ex;}
             finally{PresentationLoader.CleanProfile();app.Shutdown();}
@@ -220,7 +220,7 @@ static class JarvisChecks
         using var client=new HttpClient(live?new HttpClientHandler{UseProxy=false}:fake)
             {BaseAddress=new("http://127.0.0.1:11439/"),Timeout=TimeSpan.FromMinutes(4)};
         MainWindow Start()=>new(store){Top=-24000,Left=-24000,ShowInTaskbar=false,ShowActivated=false,OutputDisplays=()=>[],TrialModel=name=>new LocalModel(name,client)};
-        var w=Start();w.Show();await Task.Delay(300);
+        var w=Start();w.Show();await Task.Delay(300);await PhoneWindow(w,live);
         Click(Get<Button>(w,"assistantPin"));w.UpdateLayout();
         var panel=Get<DockPanel>(w,"assistantPanel");
         Check(panel.IsVisible&&Get<StackPanel>(w,"assistantTools").Children.Count==0,"Pinned chat without task buttons");

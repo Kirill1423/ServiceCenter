@@ -43,6 +43,12 @@ if(!$NativeBaseline -and [version]$Version -ge [version]'0.30.1'){
         foreach($file in @('README.md','src/ServiceCenter.UpdateHost/Program.cs','src/ServiceCenter/Updates/ReleaseTicket.cs','src/ServiceCenter/Updates/UpdateUi.cs','src/ServiceCenter/Updates/ReleaseFeed.cs','src/ServiceCenter/Updates/UpdateBackup.cs','tests/Update301Checks/Program.cs','src/ServiceCenter.Speech/SpeechReceiver.cs','src/ServiceCenter.SpeechSender/RecognitionSession.cs','Sign-Release.ps1','Prepare-PublicBuild.ps1','docs/41-update-0301.md')){
             if(!$zip.GetEntry($file)){throw "Missing public source: $file"}
         }
+        if([version]$Version -ge [version]'0.32.2'){
+            foreach($file in @('src/ServiceCenter/Assistant/JarvisBotAccess.cs','src/ServiceCenter/Assistant/JarvisBotApi.cs','src/ServiceCenter/Assistant/JarvisBotSession.cs','src/ServiceCenter/Assistant/JarvisBotUi.cs','src/ServiceCenter/Assistant/JarvisBotPeople.cs','tests/Update30Checks/PhoneChecks.cs','docs/50-update-0322.md')){
+                if(!$zip.GetEntry($file)){throw "Missing bot source: $file"}
+            }
+            if($zip.Entries.FullName -match '\.dpapi$'){throw "Private storage in archive"}
+        }
         if([version]$Version -ge [version]'0.32.1'){
             foreach($file in @('src/ServiceCenter/Assistant/DelegationReply.cs','src/ServiceCenter/Assistant/DelegationUi.cs','src/ServiceCenter/Assistant/JarvisList.cs','src/ServiceCenter/Assistant/AssistantTasks.cs','docs/49-update-0321.md')){
                 if(!$zip.GetEntry($file)){throw "Missing Jarvis source: $file"}

@@ -51,6 +51,7 @@ public sealed partial class MainWindow
             serviceSaveAt=Environment.TickCount64+15000;
         }
         state.ServiceActive=active;
+        if(!active)StopPhoneBot();else refreshBotPanel?.Invoke();
         library.PauseIndexing(active);preparation?.Pause(active);
         if(!active)
         {

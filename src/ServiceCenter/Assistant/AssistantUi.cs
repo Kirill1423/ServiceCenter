@@ -20,6 +20,16 @@ public sealed partial class MainWindow
     VerseHint? currentHint;
     Button? speechHint;
 
+    Grid JarvisIcon()
+    {
+        var star=new Grid{Width=36,Height=36,Margin=new Thickness(0,0,9,0)};
+        star.Children.Add(new System.Windows.Shapes.Ellipse{Fill=bg,Stroke=accent,StrokeThickness=1.5});
+        star.Children.Add(new System.Windows.Shapes.Ellipse{Margin=new Thickness(4),Stroke=accent,Opacity=.8,StrokeThickness=2,StrokeDashArray=new DoubleCollection{5,2,1,2}});
+        star.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M14,11 L22,11 L22,21 L18,25 L13,21"),Stroke=accent,
+            StrokeThickness=2.6,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round});
+        return star;
+    }
+
     void BuildAssistant(Grid panel)
     {
         panel.RowDefinitions.Add(new(){Height=GridLength.Auto});panel.RowDefinitions.Add(new());
@@ -27,11 +37,7 @@ public sealed partial class MainWindow
         assistantPin.Tag="AssistantPin";assistantPin.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         assistantPin.Padding=new Thickness(9,6,9,6);assistantPin.Margin=new Thickness(3,0,3,4);
         var pin=new DockPanel();
-        var star=new Grid{Width=36,Height=36,Margin=new Thickness(0,0,9,0)};
-        star.Children.Add(new System.Windows.Shapes.Ellipse{Fill=bg,Stroke=accent,StrokeThickness=1.5});
-        star.Children.Add(new System.Windows.Shapes.Ellipse{Margin=new Thickness(4),Stroke=accent,Opacity=.8,StrokeThickness=2,StrokeDashArray=new DoubleCollection{5,2,1,2}});
-        star.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M14,11 L22,11 L22,21 L18,25 L13,21"),Stroke=accent,
-            StrokeThickness=2.6,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round});
+        var star=JarvisIcon();
         pin.Children.Add(star);
         var mark=new TextBlock{Text="",FontFamily=new FontFamily("Segoe MDL2 Assets"),Foreground=muted,VerticalAlignment=VerticalAlignment.Center};
         DockPanel.SetDock(mark,Dock.Right);pin.Children.Add(mark);
@@ -67,7 +73,7 @@ public sealed partial class MainWindow
         chatLog=new StackPanel{Margin=new Thickness(7,2,7,8)};
         assistantScroll=new ScrollViewer{Content=chatLog,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         assistantPanel.Children.Add(assistantScroll);InitJarvis();
-        Closed+=async(_,_)=>{assistantLife.Cancel();verseWork?.Cancel();StopDelegation();if(assistantRelay!=null)await assistantRelay.DisposeAsync();};
+        Closed+=async(_,_)=>{StopPhoneBot();assistantLife.Cancel();verseWork?.Cancel();StopDelegation();if(assistantRelay!=null)await assistantRelay.DisposeAsync();};
     }
     void OpenAssistant(bool open=true)
     {

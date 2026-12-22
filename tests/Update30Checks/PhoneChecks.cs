@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
+using System.Windows;
+using System.Windows.Controls;
+using ServiceCenter;
+using ServiceCenter.Assistant;
+
+static partial class JarvisChecks
+{
+    static string TestKey=>"123456789:"+new string('x',35);
+    sealed class PhoneApi:HttpMessageHandler
+    {
+        internal Channel<object[]> Updates=Channel.CreateUnbounded<object[]>();
+        internal List<JsonElement> Sent=[];
+        internal bool Conflict,FailNext;
+        internal long LastOffset=-5;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r,CancellationToken ct)
+        {
+            using var doc=JsonDocument.Parse(await r.Content!.ReadAsStringAsync(ct));
+            var data=doc.RootElement;
+            object result;
+            switch(r.RequestUri!.Segments[^1])
+            {
+                case "getMe":result=new{id=123456789L,username="Jarvis_TestBot",is_bot=true};break;
+                case "getWebhookInfo":result=new{url=Conflict?"https://example.org":""};break;
+                case "getUpdates":
+                    LastOffset=data.GetProperty("offset").GetInt64();
+                    result=await Updates.Reader.ReadAsync(ct);if(FailNext){FailNext=false;throw new HttpRequestException("offline");}break;
+                case "sendMessage":Sent.Add(data.Clone());result=true;break;
+                case "answerCallbackQuery":result=true;break;
+                default:throw new InvalidOperationException();
+            }
+            return new(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(new{ok=true,result}),Encoding.UTF8,"application/json")};
+        }
+    }
+    static object Msg(long n,long id,string text,string type="private",int age=0)=>new{update_id=n,message=new{
+        from=new{id,first_name="Оператор",is_bot=false},chat=new{id,type},text,date=DateTimeOffset.UtcNow.AddSeconds(-age).ToUnixTimeSeconds()}};
+    static object Press(long n,long id,string data)=>new{update_id=n,callback_query=new{id="button",from=new{id},
+        message=new{chat=new{id,type="private"}},data}};
+    static async Task PhoneAccess()
+    {
+        string file=Path.Combine(root,"test.dpapi");
+        var mock=new PhoneApi{Conflict=true};using var http=new HttpClient(mock);
+        var api=new JarvisBotApi(TestKey,http);
+        try{await api.Identity(default);throw new Exception("Webhook conflict missed");}
+        catch(BotFailure e){Check(e.Status==409&&!e.ToString().Contains(TestKey),"Webhook conflict, no token in errors");}
+        mock.Conflict=false;
+        var (bot,name)=await api.Identity(default);
+        var config=new JarvisBotAccess(bot,name,TestKey,log:[new(DateTimeOffset.UtcNow.AddDays(-31),1,"expired",2)]);
+        config.Save(file);config=JarvisBotAccess.Load(file);
+        Check(config.Log.Length==0&&!Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains(TestKey),"Protected bot storage and 30 day retention");
+        var prompts=new List<Turn[]>();
+        var slow=new TaskCompletionSource<string>();
+        JarvisBotSession New()=>new(api,config,file,false,()=>true,_=>{},_=>{},
+            (turns,token)=>{prompts.Add(turns);return turns[^1].content=="slow"?slow.Task:Task.FromResult("ответ");},()=>"ready",()=>"память");
+        var session=New();var run=session.Run();
+        void Push(params object[] data)=>mock.Updates.Writer.TryWrite(data);
+        const long admin=5088776633L,other=6000100010L;
+        Check(mock.LastOffset==-1,"Flush pending updates at service start");
+        Push(Msg(40,admin,"/start"));await Wait(()=>mock.LastOffset==41);
+        Push(Msg(41,other,"/start","group"),Msg(42,other,"/start",age:150),Msg(43,admin,"/start"));
+        await Wait(()=>mock.LastOffset==44);
+        Check(session.Requests.Length==1&&mock.Sent.Count==1&&config.People.Length==0,"Only fresh private requests, never first-user admin");
+        var first=session.Requests.Single();
+        Check(!session.Decide(first,true,other,true)&&session.Decide(first,true,0,true)&&!session.Decide(first,true,0,true),"Local bootstrap, one-time request");
+        Check(!config.Change(file,0,admin,null,"remove")&&JarvisBotAccess.Load(file).User(admin)?.Admin==true,"Last admin retained on disk");
+        Push(Msg(44,other,"/start"),Msg(45,other,"/start"),Msg(46,other,"secret"));
+        await Wait(()=>mock.LastOffset==47);
+        var key=mock.Sent.Last().GetProperty("reply_markup").GetProperty("inline_keyboard")[0][0].GetProperty("callback_data").GetString()!;
+        Push(Press(47,other,key));await Wait(()=>mock.LastOffset==48);
+        Check(prompts.Count==0&&config.User(other)==null&&session.Requests.Length==1,"No self approval, no unknown chats reach the model");
+        Push(Press(48,admin,key),Press(49,admin,key));await Wait(()=>mock.LastOffset==50);
+        Check(config.User(other) is {Admin:false} op&&op.Has(BotRights.Edit)&&!op.Has(BotRights.Delete)&&config.Log.Length==2,"Phone approval, slide editing permission, callback replay blocked");
+        Push(Msg(50,admin,"private"),Msg(51,other,"other"),Msg(51,other,"duplicate"),Msg(52,other,"/status"),
+            new{update_id=53,message=new{from=new{id=other,is_bot=false},chat=new{id=other,type="private"},forward_origin=new{},date=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),text="forwarded"}});
+        await Wait(()=>mock.LastOffset==54);
+        Check(prompts.Count==2&&prompts[1].All(x=>!x.content.Contains("private"))&&mock.Sent.Last().GetProperty("text").GetString()=="ready","Private turns, status and duplicate/forward guards");
+        config.Change(file,0,other,config.User(other)! with{Rights=BotRights.Status},"rights");
+        Push(Msg(54,other,"blocked"),Msg(55,admin,"slow"));await Wait(()=>mock.LastOffset==56);
+        int sent=mock.Sent.Count;session.Stop();slow.SetResult("late");
+        try{await run;}catch(OperationCanceledException){}
+        await Task.Delay(35);
+        Check(prompts.Count==3&&mock.Sent.Count==sent,"Revoked permission and cancelled late response");
+        var restored=New();var reconnect=restored.Run();
+        Push(Msg(56,admin,"offline"));await Wait(()=>mock.LastOffset==57);
+        mock.FailNext=true;Push(Msg(57,admin,"disconnect"));
+        await Wait(()=>!mock.FailNext);
+        Push(Press(58,admin,key),Msg(59,admin,"old",age:300),Msg(60,admin,"/status"));
+        await Wait(()=>mock.LastOffset==61);
+        Check(mock.Sent.Count==sent+1&&mock.Sent.Last().GetProperty("text").GetString()=="ready"&&prompts.Count==3,
+            "Reconnect resumes cursor, skips stale commands and old approvals");
+        restored.Stop();try{await reconnect;}catch(OperationCanceledException){}
+        Check(config.Connect(111,"AnotherBot",TestKey).People.Length==0,"No implicit transfer of operators");
+    }
+    static async Task PhoneWindow(MainWindow w,bool live)
+    {
+        var mock=new PhoneApi();using var http=new HttpClient(mock);
+        w.BotConnection=token=>new(token,http);
+        void Call(string method,params object[] args)=>typeof(MainWindow).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(w,args);
+        Call("AssistantPreferences");w.UpdateLayout();
+        var form=Get<Dictionary<string,StackPanel>>(w,"settingsForms")["assistant"];
+        var panel=form.Children.OfType<StackPanel>().Single(p=>Equals(p.Tag,"BotSettings"));
+        T Widget<T>(string tag) where T:FrameworkElement=>Descend(panel).OfType<T>().Single(x=>Equals(x.Tag,tag));
+        IEnumerable<FrameworkElement> Descend(FrameworkElement parent)
+        {
+            foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<FrameworkElement>())
+            {yield return child;foreach(var item in Descend(child))yield return item;}
+        }
+        var field=Widget<PasswordBox>("BotToken");
+        field.Password=TestKey;Click(Widget<Button>("BotConnect"));await Wait(()=>!Get<bool>(w,"botBusy"));
+        Check(field.Password==""&&Get<JarvisBotAccess>(w,"botAccess").BotId==123456789L&&
+            !Descend(panel).OfType<Button>().Any(x=>Equals(x.Tag,"BotStart")),"Masked setup, no bot outside service");
+        var avatar=w.BotAvatar();
+        Check(avatar.Length>2000&&avatar[0]==255&&avatar[1]==216,"Jarvis avatar JPEG");
+        Call("SetService",true);Click(Widget<Button>("BotStart"));
+        mock.Updates.Writer.TryWrite([Msg(1,10,"/start")]);await Wait(()=>mock.LastOffset==2);
+        mock.Updates.Writer.TryWrite([Msg(2,10,"/start")]);await Wait(()=>mock.LastOffset==3);
+        Check(Widget<Button>("BotApprove:10").IsEnabled,"First administrator request in settings");
+        w.UpdateLayout();Render(panel,"bot.png");
+        if(live)
+        {
+            var session=Get<JarvisBotSession>(w,"phoneBot");
+            Check(session.Decide(session.Requests.Single(),true,0,true),"Local test administrator");
+            await Wait(()=>mock.Sent.Count==2);
+            mock.Updates.Writer.TryWrite([Msg(3,10,"Сколько минут в одном часе? Ответь цифрами.")]);
+            await Wait(()=>mock.Sent.Count==3,200000);
+            var answer=mock.Sent.Last().GetProperty("text").GetString()!;
+            Console.WriteLine("LIVE PHONE "+answer);
+            Check(answer.Contains("60")&&mock.Sent.Last().GetProperty("chat_id").GetInt64()==10,"Local model replies to requesting operator");
+        }
+        Call("SetService",false);
+        Check(Get<JarvisBotSession?>(w,"phoneBot")==null&&mock.Sent.Count==(live?3:1),"Silent service shutdown");
+        Call("Presenter");
+    }
+}

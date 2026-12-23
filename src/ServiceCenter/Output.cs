@@ -22,7 +22,7 @@ public sealed record DisplayInfo(string Device,int X,int Y,int Width,int Height,
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
     public static List<DisplayInfo> All(){var list=new List<DisplayInfo>();EnumDisplayMonitors(IntPtr.Zero,IntPtr.Zero,(IntPtr monitor,IntPtr dc,IntPtr rect,IntPtr data)=>{var info=new MonitorInfo{Size=Marshal.SizeOf<MonitorInfo>(),Device=""};if(GetMonitorInfo(monitor,ref info))list.Add(new(info.Device,info.Monitor.Left,info.Monitor.Top,info.Monitor.Right-info.Monitor.Left,info.Monitor.Bottom-info.Monitor.Top,(info.Flags&1)!=0));return true;},IntPtr.Zero);return list;}
 }
-public sealed record OutputMessage(string Kind,long Sequence,string Color="#233339",string? Background=null,string? Frame=null,DisplayInfo? Display=null,int Slide=0,int Total=0);
+public sealed record OutputMessage(string Kind,long Sequence,string Color="#233339",string? Background=null,string? Frame=null,DisplayInfo? Display=null,int Slide=0,int Total=0,int FadeMs=0);
 public sealed class OutputWindow:Window
 {
     readonly string pipeName;readonly bool testSurface;readonly Grid surface=new();readonly Image frame=new(){Stretch=Stretch.Uniform};readonly Image background=new(){Stretch=Stretch.UniformToFill};readonly DispatcherTimer watchdog=new(){Interval=TimeSpan.FromMilliseconds(300)};long heartbeat=Environment.TickCount64;bool closing;long sequence=-1;string? displayDevice;
@@ -42,9 +42,22 @@ public sealed class OutputWindow:Window
         Closing+=(s,e)=>{if(!closing)e.Cancel=true;};watchdog.Tick+=(s,e)=>{if(Environment.TickCount64-heartbeat>=OutputController.HoldMilliseconds){frame.Source=null;LastFrame=null;}if(!testSurface&&displayDevice!=null&&!DisplayInfo.All().Any(d=>d.Device==displayDevice&&!d.Primary)){frame.Source=null;Hide();}};watchdog.Start();Loaded+=(s,e)=>{if(listening)return;listening=true;if(!testSurface)Hide();_=Listen();};
     }
     async Task Listen(){while(!closing){try{using var server=new NamedPipeServerStream(pipeName,PipeDirection.In,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);await server.WaitForConnectionAsync();sequence=-1;using var reader=new StreamReader(server);string? line;while((line=await reader.ReadLineAsync())!=null){if(line.Length>50_000_000)break;var message=JsonSerializer.Deserialize<OutputMessage>(line);if(message!=null){heartbeat=Environment.TickCount64;Apply(message);}}}catch(Exception e)when(e is IOException or JsonException){}}}
+    void UpdateFrame(OutputMessage message)
+    {
+        var next=message.Kind=="live"?Decode(message.Frame):null;
+        bool wasVisible=LastFrame!=null;
+        LastFrame=next==null?null:message.Frame;
+        frame.BeginAnimation(OpacityProperty,null);
+        if(next!=null||!wasVisible)frame.Source=next;
+        if(!UiMotion.Allowed||message.FadeMs<=0||wasVisible==(next!=null)){frame.Source=next;return;}
+        var fade=new System.Windows.Media.Animation.DoubleAnimation(wasVisible?1:0,wasVisible?0:1,
+            TimeSpan.FromMilliseconds(Math.Min(message.FadeMs,500)));
+        if(next==null)fade.Completed+=(_,_)=>{if(LastFrame==null)frame.Source=null;};
+        frame.BeginAnimation(OpacityProperty,fade);
+    }
     void Apply(OutputMessage message){if(message.Kind=="heartbeat")return;if(message.Sequence<sequence)return;sequence=message.Sequence;if(message.Kind=="close"){closing=true;watchdog.Stop();Close();return;}try{Background=(Brush)new BrushConverter().ConvertFromString(message.Color)!;}catch{Background=Brushes.SlateGray;}
         background.Source=Decode(message.Background);if(!testSurface){if(message.Display is DisplayInfo requested){displayDevice=requested.Device;var monitor=DisplayInfo.All().FirstOrDefault(d=>d.Device==requested.Device&&!d.Primary);if(monitor==null){frame.Source=null;Hide();return;}PlaceBehindOtherWindows(monitor);}else{frame.Source=null;Hide();return;}}
-        frame.Source=message.Kind=="live"?Decode(message.Frame):null;LastFrame=message.Kind=="live"?message.Frame:null;
+        UpdateFrame(message);
     }
     void PlaceBehindOtherWindows(DisplayInfo monitor)=>PlaceSurface(this,monitor);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr window,StringBuilder title,int count);

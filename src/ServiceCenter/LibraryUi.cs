@@ -101,6 +101,14 @@ public sealed partial class MainWindow
     void RefreshQueue()
     {
         if(library==null)return;
+        var before=QueuePositions();
+        if(before.Length>state.SongQueue.Count)
+        {
+            int removed=0;
+            while(removed<state.SongQueue.Count&&before[removed]==state.SongQueue[removed])removed++;
+            LeaveView("removedSong",queueList.ItemContainerGenerator.ContainerFromIndex(removed) as ListBoxItem);
+        }
+        else if(before.Length<state.SongQueue.Count)LeaveView("removedSong",null);
         var selected=queueList.SelectedItems.OfType<Song>().Select(s=>((int)s.Score,s.Path)).ToList();
         var currentPaths=state.SongQueue.ToHashSet(StringComparer.OrdinalIgnoreCase);foreach(var oldPath in queueSendChoices.Keys.Where(path=>!currentPaths.Contains(path)).ToArray())queueSendChoices.Remove(oldPath);
         int active=state.BiblePreviewActive?-1:state.SongQueue.FindIndex(path=>string.Equals(path,state.OpenSong,StringComparison.OrdinalIgnoreCase));
@@ -116,7 +124,7 @@ public sealed partial class MainWindow
             var match=index<queueList.Items.Count&&queueList.Items[index] is Song song&&song.Path.Equals(path,StringComparison.OrdinalIgnoreCase)?song:queueList.Items.OfType<Song>().FirstOrDefault(s=>s.Path.Equals(path,StringComparison.OrdinalIgnoreCase)&&!queueList.SelectedItems.Contains(s));
             if(match!=null)queueList.SelectedItems.Add(match);
         }
-        UpdateSavedQueuePicker();UpdateQueueSendCount();UpdatePreparation();
+        UpdateSavedQueuePicker();UpdateQueueSendCount();UpdatePreparation();AnimateQueue(before);
     }
     async void QueueAdd(ListBox from)
     {

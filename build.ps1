@@ -67,7 +67,7 @@ foreach($part in @('idxcaption.xsl','idxcontent.xsl')){Copy-Item -LiteralPath "$
 Copy-Item -LiteralPath "$PSScriptRoot\installer\converter-SOURCE.txt" -Destination "$converter\SOURCE.txt" -Force
 Copy-Item -LiteralPath "$PSScriptRoot\installer\THIRD-PARTY-NOTICES.txt" -Destination (Join-Path $app 'THIRD-PARTY-NOTICES.txt')
 # 0.30.0 includes private history and parallel assistant tasks.
-$unigram=Join-Path $PSScriptRoot 'artifacts/Unigram-0.32.3'
+$unigram=Join-Path $PSScriptRoot 'artifacts/Unigram-0.32.4'
 $unigramDestination=Join-Path $app 'Unigram'
 New-Item -ItemType Directory -Force $unigramDestination|Out-Null
 Copy-Item -Path (Join-Path $unigram '*') -Destination $unigramDestination -Recurse -Force

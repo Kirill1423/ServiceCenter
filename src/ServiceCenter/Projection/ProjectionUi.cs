@@ -63,6 +63,7 @@ public sealed partial class MainWindow
         int start=updated.Slides.FindIndex(s=>Equals(s.Tag,previous));
         int offset=previewSlide-presenterDocument.Slides.FindIndex(s=>Equals(s.Tag,previous));
         previewSlide=start<0?0:start+Math.Min(offset,updated.Slides.Count(s=>Equals(s.Tag,previous))-1);
+        stagedVerseKey=rows.Count==1?FrameKey(rows[0],0):null;
         presentedBibleRows=rows;presenterDocument=updated;
         ResetPresentationFrames();thumbnailCache.Clear();
     }

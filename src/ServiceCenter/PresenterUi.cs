@@ -59,14 +59,14 @@ public sealed partial class MainWindow
     void OpenPicture(string path){try{var imported=Path.Combine(store.DirectoryPath,"image-"+Guid.NewGuid().ToString("N")+".pptx");DeckFactory.FromPicture(imported,path);OpenPresenter(imported);}catch(Exception e){ReportError(T("Не удалось открыть изображение","Не вдалося відкрити зображення"),e);}}
     UIElement Thumbnails(PresenterDocument document,Action<int> select)
     {
-        var list=new ListBox{Width=105,MaxHeight=480,Padding=new Thickness(0)};
+        var list=new ListBox{Width=158,MaxHeight=560,Padding=new Thickness(0)};
         ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);
         noteMarkers.Clear();
         for(int i=0;i<document.Slides.Count;i++)
         {
             int index=i;
             var stack=new StackPanel();
-            var heading=new DockPanel{Width=85};
+            var heading=new DockPanel{Width=136};
             if(document.Notes!=null)
             {
                 var marker=NoteIcon(13);
@@ -78,7 +78,7 @@ public sealed partial class MainWindow
             }
             heading.Children.Add(new TextBlock{Text=(i+1).ToString(),Foreground=fg});
             stack.Children.Add(heading);
-            var image=new Image{Width=85,Height=50,Stretch=Stretch.Uniform};
+            var image=new Image{Width=136,Height=80,Stretch=Stretch.Uniform};
             stack.Children.Add(image);
             var item=new ListBoxItem{Content=stack,Padding=new Thickness(2)};
             item.MouseLeftButtonUp+=(s,e)=>select(index);
@@ -102,19 +102,33 @@ public sealed partial class MainWindow
     }
     void ClosePresentation(){presenterOpenCancel?.Cancel();output?.Clear();presenterDocument?.Archive?.Dispose();presenterDocument=null;visiblePresenterDocument=null;presenterImage=null;presenterThumbnails=null;ResetNotesView();stagedDocument=null;stagedPreview=null;ResetPresentationFrames();state.OpenSong=null;state.BiblePreviewActive=false;presentationTitle=null;thumbnailCache.Clear();RefreshQueue();Presenter();Persist();}
     void StepPreview(int direction,bool send=false){if(presenterDocument==null)return;if(state.BiblePreviewActive){int target=previewSlide+direction;if(target<0||target>=presenterDocument.Slides.Count||!Equals(presenterDocument.Slides[target].Tag,presenterDocument.Slides[previewSlide].Tag)){NavigateBibleVerse(direction,true);return;}}previewSlide=Math.Clamp(previewSlide+direction,0,presenterDocument.Slides.Count-1);UpdatePresenterSlide();if(send)SendToOutput();}
+    TextBlock? presenterHeading;
+    void ReplaceScriptureView(PresenterDocument document)
+    {
+        // Retain the presenter controls and music player, but bind the thumbnails to the new pages.
+        var layout=(Grid)center.Content;
+        layout.Children.Remove(presenterThumbnails!);
+        presenterThumbnails=(ListBox)Thumbnails(document,index=>{previewSlide=index;UpdatePresenterSlide();});
+        layout.Children.Insert(0,presenterThumbnails);
+        presenterHeading!.Text=T("Режим докладчика — ","Режим доповідача — ")+presentationTitle;
+        visiblePresenterDocument=document;
+        UpdatePresenterSlide();
+    }
     UIElement PresenterSlides()
     {
         var document=presenterDocument!;previewSlide=Math.Clamp(previewSlide,0,document.Slides.Count-1);var canvas=document.Slides[previewSlide];PrepareVisiblePage();Detach(canvas);
-        var image=new Viewbox{Stretch=Stretch.Uniform,Child=canvas,Height=220};var controls=new WrapPanel();var previous=Button(T("Назад","Назад"),()=>StepPreview(-1,output?.Live==true));previous.IsEnabled=state.BiblePreviewActive?CanStepBible(-1):previewSlide>0;controls.Children.Add(previous);controls.Children.Add(Text((previewSlide+1)+" / "+document.Slides.Count));var next=Button(T("Далее","Далі"),()=>StepPreview(1,output?.Live==true));next.IsEnabled=state.BiblePreviewActive?CanStepBible(1):previewSlide<document.Slides.Count-1;controls.Children.Add(next);controls.Children.Add(CommandButton("PresenterSendCaption",SendToOutput));controls.Children.Add(CommandButton("PresenterClearCaption",()=>{output?.Clear();Presenter();}));controls.Children.Add(Button(T("Закрыть презентацию","Закрити презентацію"),ClosePresentation));
+        var image=new Viewbox{Stretch=Stretch.Uniform,Child=canvas,Height=220};var controls=new WrapPanel();var previous=Button(T("Назад","Назад"),()=>StepPreview(-1,output?.Live==true));previous.IsEnabled=state.BiblePreviewActive?CanStepBible(-1):previewSlide>0;controls.Children.Add(previous);controls.Children.Add(Text((previewSlide+1)+" / "+document.Slides.Count));var next=Button(T("Далее","Далі"),()=>StepPreview(1,output?.Live==true));next.IsEnabled=state.BiblePreviewActive?CanStepBible(1):previewSlide<document.Slides.Count-1;controls.Children.Add(next);var overview=Button(T("Все слайды","Усі слайди"),OpenSlideOverview);
+        overview.Tag="AllSlides";controls.Children.Add(overview);
+        controls.Children.Add(CommandButton("PresenterSendCaption",SendToOutput));controls.Children.Add(CommandButton("PresenterClearCaption",()=>{output?.Clear();Presenter();}));controls.Children.Add(Button(T("Закрыть презентацию","Закрити презентацію"),ClosePresentation));
         var menu=state.BiblePreviewActive?BibleActionsMenu():new ContextMenu();var inspect=new MenuItem{Header=T("Проверка без вывода в зал","Перевірка без виведення до залу")};inspect.Click+=(_,_)=>TestPreview();menu.Items.Add(inspect);var more=Button("⋯",()=>{});more.ContextMenu=menu;more.Click+=(_,_)=>{menu.PlacementTarget=more;menu.IsOpen=true;};controls.Children.Add(more);
         Detach(outputStatus);outputStatus.Text=OutputLabel();outputStatus.Foreground=muted;outputStatus.TextWrapping=TextWrapping.Wrap;
-        var view=Stack(Text(T("Режим докладчика — ","Режим доповідача — ")+(presentationTitle??Path.GetFileNameWithoutExtension(state.OpenSong)??"")),image,SongTrackAttachment(),controls,outputStatus);
+        var view=Stack(presenterHeading=Text(T("Режим докладчика — ","Режим доповідача — ")+(presentationTitle??Path.GetFileNameWithoutExtension(state.OpenSong)??"")),image,SongTrackAttachment(),controls,outputStatus);
         ResetNotesView();
         if(document.Notes!=null)view.Children.Add(SpeakerNotesPane());
         else if(!state.BiblePreviewActive&&Comparison.SongComparison.Supported(document.SourcePath))
             view.Children.Add(Text(T("Не удалось прочитать заметки. Откройте оригинал в PowerPoint.","Не вдалося прочитати нотатки. Відкрийте оригінал у PowerPoint."),true));
         view.Children.Add(MusicPane());view.Tag="PresenterSlides";
-        var layout=new Grid();layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(110)});layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});presenterThumbnails=(ListBox)Thumbnails(document,index=>{previewSlide=index;UpdatePresenterSlide();});presenterThumbnails.SelectedIndex=previewSlide;layout.Children.Add(presenterThumbnails);Grid.SetColumn(view,1);layout.Children.Add(view);layout.Tag="PresenterSlides";
+        var layout=new Grid();layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(162)});layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});presenterThumbnails=(ListBox)Thumbnails(document,index=>{previewSlide=index;UpdatePresenterSlide();});presenterThumbnails.SelectedIndex=previewSlide;layout.Children.Add(presenterThumbnails);Grid.SetColumn(view,1);layout.Children.Add(view);layout.Tag="PresenterSlides";
         visiblePresenterDocument=document;presenterImage=image;presenterCounter=controls.Children.OfType<TextBlock>().Single();presenterPrevious=previous;presenterNext=next;return layout;
     }
     void TestPreview(){if(presenterDocument==null)return;testPreviewActive=true;var source=SlideBitmap.Source(presenterDocument.Slides[previewSlide],1280);center.Content=Stack(Text(T("Тестовый просмотр — только оператору","Тестовий перегляд — лише оператору")),new Image{Source=source,Height=350},Button(T("Вернуться","Повернутися"),Presenter));}

@@ -79,6 +79,7 @@ public sealed partial class MainWindow
         form.Children.Add(Text(T("Язык интерфейса","Мова інтерфейсу")));form.Children.Add(language);
         form.Children.Add(Text(T("Размер текста и элементов","Розмір тексту й елементів")));form.Children.Add(font);form.Children.Add(startup);
         var readNotes=NoteSettings(form);
+        var saveMotion=MotionSettings(form);
         var apply=Button(T("Применить","Застосувати"),()=>
         {
             try
@@ -86,7 +87,7 @@ public sealed partial class MainWindow
                 bool auto=startup.IsChecked==true;
                 if(auto!=state.AutoStart){using var run=Registry.CurrentUser.CreateSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run");if(auto)run.SetValue("ServiceCenter","\""+Environment.ProcessPath+"\"");else run.DeleteValue("ServiceCenter",false);}
                 CaptureLayout();state.AutoStart=auto;state.Language=language.SelectedIndex==0?"ru":"uk";state.FontSize=double.Parse((string)font.SelectedItem);
-                (state.NotesFontSize,state.NotesHeight)=readNotes();
+                (state.NotesFontSize,state.NotesHeight)=readNotes();saveMotion();
                 AddHistory(T("Настройки изменены","Налаштування змінено"));Build();Title=T("Центр служения","Центр служіння")+" · "+BuildInfo.Version;Settings();if(TryPersist())ShowNotice(NoticeLevel.Success,T("Настройки сохранены","Налаштування збережено"));
             }catch(Exception error){ReportError(T("Не удалось применить настройки","Не вдалося застосувати налаштування"),error);}
         });apply.Tag="ApplyGeneralSettings";apply.Style=(Style)FindResource("AccentButton");form.Children.Add(apply);

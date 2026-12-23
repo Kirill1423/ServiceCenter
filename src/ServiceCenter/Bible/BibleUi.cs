@@ -101,9 +101,13 @@ public sealed partial class MainWindow
     {
         if(e.ChangedButton!=MouseButton.Left||e.OriginalSource is not DependencyObject source)return;
         if(ItemsControl.ContainerFromElement(bibleVerses,source) is not ListBoxItem item||item.Content is not BibleRow row)return;
-        bibleVerses.SelectedItems.Clear();bibleVerses.SelectedItem=row;
+        if(bibleVerses.SelectedItems.Count!=1||!ReferenceEquals(bibleVerses.SelectedItem,row))
+        {
+            bibleVerses.SelectedItems.Clear();bibleVerses.SelectedItem=row;
+        }
         ShowBibleSelection(true);e.Handled=true;
     }
+    List<BibleTranslation> CurrentTranslations()=>bibleTranslation?.ItemsSource as List<BibleTranslation>??bible.Translations();
     void RefreshBiblePreview()
     {
         if(buildingBible||biblePreview==null)return;
@@ -111,9 +115,9 @@ public sealed partial class MainWindow
         if(row==null){biblePreview.Child=null;return;}
         try
         {
-            var primary=bible.Translations().FirstOrDefault(t=>t.Id==state.BiblePrimary);
+            var primary=CurrentTranslations().FirstOrDefault(t=>t.Id==state.BiblePrimary);
             if(primary==null)return;
-            var secondary=bible.Translations().FirstOrDefault(t=>t.Id==state.BibleSecondary);
+            var secondary=CurrentTranslations().FirstOrDefault(t=>t.Id==state.BibleSecondary);
             biblePreview.Child=BibleSlides.Create(new[]{row},primary,secondary,state).Slides.FirstOrDefault();
         }
         catch(Exception){biblePreview.Child=null;}
@@ -161,10 +165,19 @@ public sealed partial class MainWindow
     }
     void StageBible(IReadOnlyList<BibleRow> rows,bool send)
     {
-        try{presenterOpenCancel?.Cancel();var translations=bible.Translations();var primary=translations.FirstOrDefault(t=>t.Id==state.BiblePrimary);if(primary==null)return;var second=translations.FirstOrDefault(t=>t.Id==state.BibleSecondary);var document=BibleSlides.Create(rows,primary,second,state);presentedBibleRows=rows.ToList();presenterDocument?.Archive?.Dispose();ResetPresentationFrames();presenterDocument=document;previewSlide=0;thumbnailCache.Clear();state.OpenSong=null;state.BiblePreviewActive=true;if(queueList.Items.OfType<Song>().Any(song=>song.Active))RefreshQueue();presentationTitle=rows[0].Reference+(rows.Count>1?$" · {rows.Count} "+T("стихов","віршів"):"");RememberStage(new MaterialItem{Kind=MaterialKind.Scripture,Title=presentationTitle,Translation=primary.Id,
+        try{presenterOpenCancel?.Cancel();var translations=CurrentTranslations();var primary=translations.FirstOrDefault(t=>t.Id==state.BiblePrimary);if(primary==null)return;var second=translations.FirstOrDefault(t=>t.Id==state.BibleSecondary);var document=BibleSlides.Create(rows,primary,second,state);
+            bool reuse=state.BiblePreviewActive&&ReferenceEquals(visiblePresenterDocument,presenterDocument)&&
+                presenterDocument!=null&&mode=="presenter"&&center.Content is Grid{Tag:"PresenterSlides"}&&
+                presenterHeading?.IsLoaded==true&&presenterThumbnails?.Parent==center.Content;
+            stagedVerseKey=rows.Count==1?FrameKey(rows[0],0):null;
+            presentedBibleRows=rows.ToList();presenterDocument?.Archive?.Dispose();ResetPresentationFrames();presenterDocument=document;previewSlide=0;thumbnailCache.Clear();state.OpenSong=null;state.BiblePreviewActive=true;if(queueList.Items.OfType<Song>().Any(song=>song.Active))RefreshQueue();presentationTitle=rows[0].Reference+(rows.Count>1?$" · {rows.Count} "+T("стихов","віршів"):"");RememberStage(new MaterialItem{Kind=MaterialKind.Scripture,Title=presentationTitle,Translation=primary.Id,
             Places=rows.Select(r=>new BiblePlace(r.Verse.Book,r.Verse.Chapter,r.Verse.Number)).ToList(),
             ReceivedVerses=rows.Select(r=>new MaterialVerse(r.Reference,r.Primary)).ToArray()});
-            if(mode!="presenter")Switch("presenter");else Presenter();Persist();if(send)SendToOutput();}catch(Exception e){ReportError(T("Не удалось подготовить стихи","Не вдалося підготувати вірші"),e);}
+            if(mode!="presenter")Switch("presenter");
+            else if(reuse)ReplaceScriptureView(document);
+            else Presenter();
+            if(send)SendToOutput();
+            Schedule();}catch(Exception e){ReportError(T("Не удалось подготовить стихи","Не вдалося підготувати вірші"),e);}
     }
     void RestoreBiblePreview(){if(state.BiblePrimary==null)return;var verses=state.BibleSelection.Select(p=>bible.Verse(state.BiblePrimary,p.Book,p.Chapter,p.Verse)).OfType<BibleVerse>().ToList();if(verses.Count>0)StageBible(MakeBibleRows(verses),false);}
     void SaveBiblePresentation(){if(presenterDocument==null||!state.BiblePreviewActive)return;var dialog=new SaveFileDialog{Filter="PowerPoint|*.pptx",FileName="Стихи.pptx",DefaultExt=".pptx"};if(dialog.ShowDialog(this)!=true)return;try{DeckFactory.FromPages(dialog.FileName,presenterDocument);status.Text=T("Презентация стихов сохранена","Презентацію віршів збережено");}catch(Exception e){status.Text=e.Message;}}

@@ -89,6 +89,7 @@ public sealed partial class MainWindow
             const string prefix="UnigramProbe-";
             if(Environment.GetEnvironmentVariable("SERVICECENTER_UNIGRAM_FIXTURE")=="1"&&fixture!=null&&Path.IsPathFullyQualified(fixture)&&Path.GetFileName(fixture).StartsWith(prefix,StringComparison.Ordinal)&&Guid.TryParseExact(Path.GetFileName(fixture)[prefix.Length..],"N",out _))profile=fixture;
 #endif
+            WriteTelegramMotion(profile);
             var handle=await process.Start(UnigramExecutable,profile,(message,token)=>
             {Dispatcher.BeginInvoke(()=>TelegramSongList(message.Text));return Task.CompletedTask;},telegramLifetime.Token,unigramDock.Handle);
             unigramDock.AdoptAttachedWindow(handle,process.ProcessId);

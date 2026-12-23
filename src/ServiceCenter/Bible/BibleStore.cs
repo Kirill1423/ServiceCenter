@@ -53,17 +53,32 @@ public sealed class BibleStore
         if(direction is not (-1 or 1))throw new ArgumentOutOfRangeException(nameof(direction));
         using var c=Open();using var cmd=c.CreateCommand();
         string compare=direction>0?">":"<",order=direction>0?"ASC":"DESC";
+        cmd.Parameters.AddWithValue("$id",translation);
+        cmd.Parameters.AddWithValue("$book",current.Book);
+        cmd.Parameters.AddWithValue("$chapter",current.Chapter);
+        cmd.Parameters.AddWithValue("$verse",current.Number);
+        // Seek inside the existing (translation,book,chapter,verse) index first.
         cmd.CommandText=$"""
-        SELECT v.book,v.chapter,v.verse,v.body FROM verses v
-        JOIN books b ON b.translation=v.translation AND b.book=v.book
-        JOIN books anchor ON anchor.translation=$id AND anchor.book=$book
-        WHERE v.translation=$id AND trim(v.body)<>'' AND
-        (b.sort {compare} anchor.sort OR (b.sort=anchor.sort AND v.book=$book AND
-        (v.chapter {compare} $chapter OR (v.chapter=$chapter AND v.verse {compare} $verse))))
-        ORDER BY b.sort {order},v.chapter {order},v.verse {order} LIMIT 1
+        SELECT book,chapter,verse,body FROM verses
+        WHERE translation=$id AND book=$book AND (chapter,verse) {compare} ($chapter,$verse)
+          AND trim(body)<>''
+        ORDER BY chapter {order},verse {order} LIMIT 1
         """;
-        cmd.Parameters.AddWithValue("$id",translation);cmd.Parameters.AddWithValue("$book",current.Book);cmd.Parameters.AddWithValue("$chapter",current.Chapter);cmd.Parameters.AddWithValue("$verse",current.Number);
-        using var reader=cmd.ExecuteReader();return reader.Read()?ReadVerse(reader):null;
+        using(var reader=cmd.ExecuteReader())if(reader.Read())return ReadVerse(reader);
+
+        // At a book boundary, order only the books and skip books without printable text.
+        cmd.CommandText=$"""
+        SELECT book,chapter,verse,body FROM verses
+        WHERE translation=$id AND book=(
+            SELECT b.book FROM books b
+            WHERE b.translation=$id AND b.sort {compare}
+                (SELECT sort FROM books WHERE translation=$id AND book=$book)
+              AND EXISTS(SELECT 1 FROM verses v WHERE v.translation=$id AND v.book=b.book AND trim(v.body)<>'')
+            ORDER BY b.sort {order} LIMIT 1
+        ) AND trim(body)<>''
+        ORDER BY chapter {order},verse {order} LIMIT 1
+        """;
+        using var next=cmd.ExecuteReader();return next.Read()?ReadVerse(next):null;
     }
     public (List<BibleVerse> Rows,int Total) Search(string translation,string query,bool phrase,int page=0,CancellationToken token=default)
     {

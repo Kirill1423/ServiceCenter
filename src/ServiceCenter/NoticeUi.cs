@@ -43,9 +43,11 @@ public sealed class NoticePresenter:ContentControl,IDisposable
         timeout.Stop();generation++;Current=notice;BeginAnimation(OpacityProperty,null);Opacity=1;
         var grid=new Grid();grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});grid.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         grid.Children.Add(NoticeVisuals.Symbol(notice.Level));var body=new ScrollViewer{Content=NoticeVisuals.Body(notice,ukrainian),MaxHeight=180,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetColumn(body,1);grid.Children.Add(body);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(8,0,0,0)};
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)};
         if(notice.Action!=null&&notice.ActionLabel!=null)actions.Children.Add(NoticeVisuals.ActionButton(notice.ActionLabel,notice.Action));
-        var close=NoticeVisuals.ActionButton("",Dismiss);close.Content=MainWindow.CreateDesignIcon("lucide-x",16);close.ToolTip=ukrainian?"Закрити сповіщення":"Закрыть уведомление";AutomationProperties.SetName(close,(string)close.ToolTip);actions.Children.Add(close);Grid.SetColumn(actions,2);grid.Children.Add(actions);
+        var close=NoticeVisuals.ActionButton("",Dismiss);close.Padding=new Thickness(0);close.MinWidth=close.MinHeight=close.Height=close.Width=30;
+        close.HorizontalContentAlignment=HorizontalAlignment.Center;close.VerticalContentAlignment=VerticalAlignment.Center;
+        close.Content=MainWindow.CreateDesignIcon("lucide-x",16);close.ToolTip=ukrainian?"Закрити сповіщення":"Закрыть уведомление";AutomationProperties.SetName(close,(string)close.ToolTip);actions.Children.Add(close);Grid.SetColumn(actions,2);grid.Children.Add(actions);
         var color=NoticeVisuals.Color(notice.Level);var tint=System.Windows.Media.Color.FromArgb(30,color.R,color.G,color.B);
         var card=new Border{Child=grid,CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(2,1,1,1),BorderBrush=new SolidColorBrush(color),Padding=new Thickness(12),Margin=new Thickness(3,7,3,3),Background=new LinearGradientBrush(tint,System.Windows.Media.Color.FromArgb(245,24,32,44),0)};
         Content=card;Visibility=Visibility.Visible;UiMotion.FadeIn(this);
@@ -54,7 +56,7 @@ public sealed class NoticePresenter:ContentControl,IDisposable
     public async void Dismiss()
     {
         timeout.Stop();int request=++generation;
-        if(UiMotion.Enabled&&Visibility==Visibility.Visible){BeginAnimation(OpacityProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(100)));await Task.Delay(110);}
+        if(UiMotion.Enabled&&Visibility==Visibility.Visible){BeginAnimation(OpacityProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(UiMotion.Duration)));await Task.Delay(UiMotion.Duration);}
         if(request!=generation)return;BeginAnimation(OpacityProperty,null);Opacity=1;Visibility=Visibility.Collapsed;Content=null;Current=null;
     }
     public void Dispose(){timeout.Stop();generation++;BeginAnimation(OpacityProperty,null);Content=null;Current=null;Visibility=Visibility.Collapsed;}

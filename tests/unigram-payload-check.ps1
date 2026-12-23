@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-param([string]$Payload=(Join-Path $PSScriptRoot '../artifacts/Unigram-0.32.3'))
+param([string]$Payload=(Join-Path $PSScriptRoot '../artifacts/Unigram-0.32.4'))
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $Payload=[IO.Path]::GetFullPath($Payload)

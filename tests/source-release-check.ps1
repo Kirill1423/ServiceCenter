@@ -43,6 +43,11 @@ if(!$NativeBaseline -and [version]$Version -ge [version]'0.30.1'){
         foreach($file in @('README.md','src/ServiceCenter.UpdateHost/Program.cs','src/ServiceCenter/Updates/ReleaseTicket.cs','src/ServiceCenter/Updates/UpdateUi.cs','src/ServiceCenter/Updates/ReleaseFeed.cs','src/ServiceCenter/Updates/UpdateBackup.cs','tests/Update301Checks/Program.cs','src/ServiceCenter.Speech/SpeechReceiver.cs','src/ServiceCenter.SpeechSender/RecognitionSession.cs','Sign-Release.ps1','Prepare-PublicBuild.ps1','docs/41-update-0301.md')){
             if(!$zip.GetEntry($file)){throw "Missing public source: $file"}
         }
+        if([version]$Version -ge [version]'0.32.4'){
+            foreach($file in @('src/ServiceCenter/SlideOverview.cs','src/ServiceCenter/Bible/BibleFrames.cs','src/ServiceCenter/Motion.cs','src/Unigram/Telegram/Controls/MasterDetailView.cs','docs/52-update-0324.md')){
+                if(!$zip.GetEntry($file)){throw "Missing presenter source: $file"}
+            }
+        }
         if([version]$Version -ge [version]'0.32.3'){
             foreach($file in @('src/ServiceCenter/Assistant/BotAssignments.cs','src/ServiceCenter/Assistant/PhoneDelegation.cs','src/ServiceCenter/Telegram/Unigram/CommandProtocol.cs','src/Unigram/Telegram/Services/ServiceCenterIntegration.WinUI.cs','tests/Update30Checks/AssignmentChecks.cs','tests/UnigramCommandChecks/Program.cs','docs/51-update-0323.md')){
                 if(!$zip.GetEntry($file)){throw "Missing assignment source: $file"}

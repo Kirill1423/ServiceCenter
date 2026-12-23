@@ -13,7 +13,9 @@ public sealed partial class MainWindow
     OutputController? output;readonly DispatcherTimer outputTimer=new(){Interval=TimeSpan.FromMilliseconds(400)};readonly TextBlock outputStatus=new();bool outputDeviceLost;
     void InitOutput()
     {
-        output=new OutputController(store.DirectoryPath);outputTimer.Tick+=(s,e)=>{PollProjector();};outputTimer.Start();
+        output=new OutputController(store.DirectoryPath){FadeTime=()=>state.BiblePreviewActive
+            ?(state.BibleMotion?MotionTime(state.BibleMotionMs):0)
+            :(state.SlidesMotion?MotionTime(state.SlidesMotionMs):0)};outputTimer.Tick+=(s,e)=>{PollProjector();};outputTimer.Start();
         Loaded+=(s,e)=>{
             if(System.Diagnostics.Process.GetCurrentProcess().ProcessName!="ServiceCenter")return;
             var monitor=ComputerSetup.ResolveDisplay(state,OutputDisplays());

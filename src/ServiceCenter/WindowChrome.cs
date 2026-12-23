@@ -32,7 +32,7 @@ public sealed partial class MainWindow
         closingWindow=true;presenterOpenCancel?.Cancel();serviceCheck?.Cancel();
         try
         {
-            Capture();store.Save(state);CloseVideoPane();await StopComponentWork();await StopComputer();await CloseComparison();await StopPreparation();
+            Capture();store.Save(state);CloseVideoPane();componentJob?.Cancel();try{await StopComputer();}finally{await StopComponentWork();}await CloseComparison();await StopPreparation();
             if(output!=null)await output.ShutdownAsync();
             await StopSpeech();await StopTelegram();saveTimer.Stop();ClearServiceCheckpoint();
             state.CleanExit=true;store.Save(state);

@@ -12,6 +12,8 @@
 
 [Джарвис в Telegram / Джарвіс у Telegram](docs/50-update-0322.md)
 
+[Обзор слайдов и анимации / Огляд слайдів та анімації](docs/52-update-0324.md)
+
 [Поручения в Telegram / Доручення в Telegram](docs/51-update-0323.md)
 
 ## Во время служения

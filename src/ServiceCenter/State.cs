@@ -200,6 +200,15 @@ public sealed class AppState
     public string BibleTextColor {get;set;}="#FFF1F7";
     public string BibleBackground {get;set;}="#233339";
     public string BibleAlignment {get;set;}="Left";
+    public int OverviewWidth {get;set;}=340;
+    public bool InterfaceMotion {get;set;}=true;
+    public int InterfaceMotionMs {get;set;}=200;
+    public bool BibleMotion {get;set;}=true;
+    public int BibleMotionMs {get;set;}=200;
+    public bool SlidesMotion {get;set;}=true;
+    public int SlidesMotionMs {get;set;}=200;
+    public bool TelegramMotion {get;set;}=true;
+    public int TelegramMotionMs {get;set;}=200;
     public bool BiblePreviewActive {get;set;}
     public List<BiblePlace> BibleSelection {get;set;}=new();
 }

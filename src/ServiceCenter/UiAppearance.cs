@@ -9,15 +9,18 @@ namespace ServiceCenter;
 
 public static class UiMotion
 {
-    public static bool Enabled=>SystemParameters.ClientAreaAnimation&&!SystemParameters.HighContrast&&!SystemParameters.IsRemoteSession;
-    public static void FadeIn(UIElement element,int milliseconds=120)
+    public static bool InterfaceOn=true;
+    public static int Duration=200;
+    public static bool Enabled=>InterfaceOn&&Allowed;
+    public static bool Allowed=>SystemParameters.ClientAreaAnimation&&!SystemParameters.HighContrast&&!SystemParameters.IsRemoteSession;
+    public static void FadeIn(UIElement element,int milliseconds=0)
     {
         element.BeginAnimation(UIElement.OpacityProperty,null);element.Opacity=1;
-        if(Enabled)element.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.82,1,TimeSpan.FromMilliseconds(milliseconds)){FillBehavior=FillBehavior.Stop});
+        if(Enabled)element.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.58,1,TimeSpan.FromMilliseconds(milliseconds==0?Duration:milliseconds)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
     }
     public static void ButtonFeedback(Button button)
     {
-        button.MouseEnter+=(_,_)=>{if(button.IsEnabled)FadeIn(button,90);};
+        button.MouseEnter+=(_,_)=>{if(button.IsEnabled)FadeIn(button,Duration/2);};
         button.PreviewMouseLeftButtonDown+=(_,_)=>{if(Enabled&&button.IsEnabled)button.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(1,.84,TimeSpan.FromMilliseconds(65)){AutoReverse=true,FillBehavior=FillBehavior.Stop});};
         button.Unloaded+=(_,_)=>button.BeginAnimation(UIElement.OpacityProperty,null);
     }

@@ -46,7 +46,16 @@ public sealed partial class MainWindow
         if(next==null){status.Text=direction>0?T("Следующего стиха нет.","Наступного вірша немає."):T("Предыдущего стиха нет.","Попереднього вірша немає.");return;}
         bibleQueryCancel?.Cancel();bibleDelay.Stop();
         state.BibleBook=next.Book;state.BibleChapter=next.Chapter;state.BibleSelected=new(){next.Number};
-        LoadBibleNavigation();SaveBibleSelection();
+        var target=!bibleSearchMode&&bibleVerses.ItemsSource is List<BibleRow> chapter
+            ?chapter.FirstOrDefault(r=>r.Verse==next):null;
+        if(target!=null)
+        {
+            buildingBible=true;
+            try{bibleVerses.SelectedItems.Clear();bibleVerses.SelectedItem=target;}
+            finally{buildingBible=false;}
+            RefreshBiblePreview();
+        }
+        else LoadBibleNavigation();
         var row=SelectedBibleRows().FirstOrDefault();if(row!=null){bibleReference.Text=row.Reference;bibleVerses.ScrollIntoView(row);}
         ShowBibleSelection(true);
     }

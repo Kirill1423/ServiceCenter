@@ -49,6 +49,7 @@ try{
         }
         $ru
         ''
+        "[Обзор слайдов и анимации](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/52-update-0324.md)"
         "[Поручения в Telegram](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/51-update-0323.md)"
         "[Подключение двух ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){
@@ -66,6 +67,7 @@ try{
         }
         $uk
         ''
+        "[Огляд слайдів та анімації](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/52-update-0324.md)"
         "[Доручення в Telegram](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/51-update-0323.md)"
         "[Підключення двох ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
         if($speech){

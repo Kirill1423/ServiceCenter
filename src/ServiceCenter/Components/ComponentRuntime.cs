@@ -74,13 +74,36 @@ namespace ServiceCenter
         async Task StopComponentWork()
         {
             componentJob?.Cancel();
-            await componentWork;
-            if(Running(localEngineProcess))
+            try{await componentWork;}
+            finally
             {
-                try{localEngineProcess!.Kill(entireProcessTree:true);}catch(InvalidOperationException){}
+                var engine=localEngineProcess;
+                var recognizer=recognizerProcess;
+                localEngineProcess=recognizerProcess=null;
+                await Task.WhenAll(StopOwnedProcess(engine,false),StopOwnedProcess(recognizer,true));
             }
-            localEngineProcess?.Dispose();
-            recognizerProcess?.Dispose();
+        }
+
+        // Only process handles obtained from our own launches, never service names or network peers.
+        internal static async Task StopOwnedProcess(Process? process,bool graceful)
+        {
+            if(process==null)return;
+            using(process)
+            {
+                try
+                {
+                    if(!Running(process))return;
+                    if(graceful&&process.CloseMainWindow())
+                    {
+                        try{await process.WaitForExitAsync().WaitAsync(TimeSpan.FromMilliseconds(1500));}
+                        catch(TimeoutException){}
+                    }
+                    if(!Running(process))return;
+                    process.Kill(entireProcessTree:true);
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
+                }
+                catch(InvalidOperationException)when(!Running(process)){}
+            }
         }
         async Task LaunchEngine(CancellationToken token)
         {

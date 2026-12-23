@@ -239,6 +239,37 @@ namespace Telegram.Controls
             }
         }
 
+#if WINUI3
+        private bool? _embeddedList;
+        private void SlideEmbeddedChat(bool list)
+        {
+            if (!ServiceCenterSelection.Enabled || CurrentState != MasterDetailState.Minimal)
+            {
+                _embeddedList = null;
+                return;
+            }
+            var previous = _embeddedList;
+            _embeddedList = list;
+            if (!previous.HasValue || previous.Value == list || ActualWidth <= 0) return;
+            var folder = Environment.GetEnvironmentVariable("SERVICECENTER_UNIGRAM_DATA");
+            if (string.IsNullOrEmpty(folder)) return;
+            try
+            {
+                var file = System.IO.Path.Combine(folder, "motion.ms");
+                if (!int.TryParse(System.IO.File.ReadAllText(file), out var ms) || ms < 60 || ms > 500) return;
+                ElementCompositionPreview.SetIsTranslationEnabled(this, true);
+                var visual = ElementCompositionPreview.GetElementVisual(this);
+                var compositor = visual.Compositor;
+                var slide = compositor.CreateScalarKeyFrameAnimation();
+                slide.Duration = TimeSpan.FromMilliseconds(ms);
+                slide.InsertKeyFrame(0, (list ? -1f : 1f) * Math.Min(96f, (float)ActualWidth * .28f));
+                slide.InsertKeyFrame(1, 0, compositor.CreateCubicBezierEasingFunction(new Vector2(.16f,1), new Vector2(.3f,1)));
+                visual.StartAnimation("Translation.X", slide);
+            }
+            catch (System.IO.IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+#endif
         private void UpdateMasterVisibility()
         {
             if (CurrentState == MasterDetailState.Minimal && NavigationService?.CurrentPageType == BlankPageType)
@@ -1049,6 +1080,9 @@ namespace Telegram.Controls
             }
 
             UpdateMasterVisibility();
+#if WINUI3
+            SlideEmbeddedChat(MasterVisibility == Visibility.Visible);
+#endif
         }
 
         private MasterDetailState _prevState;

@@ -10,6 +10,7 @@ public sealed class OutputController:IDisposable
     readonly SemaphoreSlim changed=new(0,1);
     void Wake(){if(changed.CurrentCount==0)try{changed.Release();}catch(SemaphoreFullException){}}
     internal const int HoldMilliseconds=5000;
+    public Func<int>? FadeTime {get;init;}
     OutputMessage desired=new("background",0);long sequence,uiAlive=Environment.TickCount64;
     bool interrupted;
     internal bool Connecting=>connectionTask is {IsCompleted:false}&&!Connected;
@@ -74,7 +75,7 @@ public sealed class OutputController:IDisposable
         }
     }
     public void Configure(DisplayInfo? display,string color,string? background){lock(gate){if(stopping)return;desired=new("background",++sequence,color,background,Display:display);Live=false;Wake();}}
-    public void Send(byte[] png,int slide,int total){lock(gate){if(stopping)return;uiAlive=Environment.TickCount64;desired=desired with{Kind="live",Sequence=++sequence,Frame=Convert.ToBase64String(png),Slide=slide,Total=total};Live=true;LiveSlide=slide;LiveTotal=total;Wake();}}
+    public void Send(byte[] png,int slide,int total){lock(gate){if(stopping)return;uiAlive=Environment.TickCount64;desired=desired with{Kind="live",Sequence=++sequence,Frame=Convert.ToBase64String(png),Slide=slide,Total=total,FadeMs=FadeTime?.Invoke()??0};Live=true;LiveSlide=slide;LiveTotal=total;Wake();}}
     public void Clear(){lock(gate){if(stopping)return;desired=desired with{Kind="background",Sequence=++sequence,Frame=null};Live=false;Wake();}}
     public Task ShutdownAsync()
     {

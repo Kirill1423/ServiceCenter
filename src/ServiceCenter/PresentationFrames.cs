@@ -41,7 +41,7 @@ public sealed partial class MainWindow
         if(!ReferenceEquals(frameDocument,presenterDocument)){presentationFrames.Clear();frameOrder.Clear();frameDocument=presenterDocument;}
         var key=(previewSlide,Math.Clamp(width,1,4096));
         if(presentationFrames.TryGetValue(key,out var frame)){frameOrder.Remove(key);frameOrder.AddLast(key);return frame;}
-        frame=SlideBitmap.Encode(presenterDocument!.Slides[previewSlide],key.Item2);
+        frame=EncodePresentationPage(key.Item2);
         while(frameOrder.Count>0&&(presentationFrames.Count>=8||presentationFrames.Values.Sum(bytes=>(long)bytes.Length)+frame.Length>32L*1024*1024))
         {var oldest=frameOrder.First!.Value;frameOrder.RemoveFirst();presentationFrames.Remove(oldest);}
         if(frame.Length<=32*1024*1024){presentationFrames[key]=frame;frameOrder.AddLast(key);}return frame;

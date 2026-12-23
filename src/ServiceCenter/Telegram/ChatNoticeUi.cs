@@ -39,6 +39,9 @@ public sealed partial class MainWindow
         foreach(var card in chatCards.ToArray().Reverse())
         {
             if(Environment.TickCount64>=card.Until||y-CardHeight<area.Top+8){RemoveChatCard(card);continue;}
+            long remaining=card.Until-Environment.TickCount64;
+            if(UiMotion.Enabled&&remaining>0&&remaining<=UiMotion.Duration&&!card.Popup.HasAnimatedProperties)
+                card.Popup.BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(1,0,TimeSpan.FromMilliseconds(remaining)));
             card.Popup.Left=area.Right-CardWidth-16;
             card.Popup.Top=y-=CardHeight;
             y-=CardGap;
@@ -94,7 +97,7 @@ public sealed partial class MainWindow
         if(chatCards.Count>=3)RemoveChatCard(chatCards[0]);
         chatCards.Add(card);ArrangeChatNotices();
         if(!chatCards.Contains(card))return;
-        popup.Show();chatCardTimer.Start();
+        popup.Show();EnterView((UIElement)popup.Content,16,0);chatCardTimer.Start();
     }
     async Task OpenChatFromCard(ChatNotice notice)
     {

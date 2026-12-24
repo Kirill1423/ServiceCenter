@@ -38,7 +38,9 @@ public sealed partial class MainWindow
             var sampleName=Text("",true);
             var page=Field(T("Номер слайда образца","Номер слайда зразка"),"TemplatePage",basis.Page.ToString());
             editor.Children.Add(image);editor.Children.Add(sampleName);
-            var font=Field(T("Шрифт","Шрифт"),"TemplateFont",basis.Font);
+            var font=SongFontPicker("TemplateFont","Шрифт");
+            editor.Children.Add(SongColumns(Text("Шрифт",true),font));
+            font.SelectionChanged+=(_,_)=>preview.Content=null;
             var size=Field(T("Размер, пт · 10–180","Розмір, пт · 10–180"),"TemplateSize",basis.Points.ToString());
             var background=Field(T("Фон · #RRGGBB","Тло · #RRGGBB"),"TemplateBackground",basis.Background);
             var foreground=Field(T("Текст · #RRGGBB","Текст · #RRGGBB"),"TemplateTextColor",basis.Foreground);
@@ -48,7 +50,8 @@ public sealed partial class MainWindow
             {
                 bool custom=entry.Sample!=null;
                 ((FrameworkElement)page.Parent).Visibility=custom?Visibility.Visible:Visibility.Collapsed;
-                foreach(var box in new[]{font,size,background,foreground,band,opacity})
+                LoadSongFonts(font,entry);
+                foreach(var box in new[]{size,background,foreground,band,opacity})
                     ((FrameworkElement)box.Parent).Visibility=custom||(!entry.Key&&(box==band||box==opacity))?Visibility.Collapsed:Visibility.Visible;
                 sampleName.Text=custom?Path.GetFileName(entry.Sample):T("Встроенный шаблон","Вбудований шаблон");
                 sampleName.ToolTip=entry.Sample;preview.Content=null;
@@ -56,7 +59,7 @@ public sealed partial class MainWindow
             image.Children.Add(Button(T("Выбрать образец PPTX…","Вибрати зразок PPTX…"),()=>{
                 var dialog=new OpenFileDialog{Filter="PowerPoint|*.pptx"};
                 if(dialog.ShowDialog(this)!=true)return;
-                entry=entry with{Sample=dialog.FileName};page.Text="1";
+                entry=entry with{Sample=dialog.FileName,OverrideSampleFont=false};page.Text="1";
                 string stem=Path.GetFileNameWithoutExtension(dialog.FileName);
                 name.Text=stem;
                 for(int i=2;state.SongTemplates.Any(t=>t.Key==entry.Key&&t.Name.Equals(name.Text,StringComparison.OrdinalIgnoreCase));i++)
@@ -72,9 +75,10 @@ public sealed partial class MainWindow
                 string Color(string text)=>ProjectionProfile.IsColor(text)?text:throw new InvalidDataException("#RRGGBB");
                 var result=entry with{Name=name.Text.Trim(),Lines=Number(lines,1,entry.Key?2:12),Page=Number(page,1,500)};
                 if(result.Name=="")throw new InvalidDataException(T("Введите имя шаблона.","Введіть назву шаблону."));
+                result=WithSongFont(result,font);
                 if(entry.Sample!=null)return result;
-                if(!ProjectionProfile.ValidFont(font.Text))throw new InvalidDataException(T("Укажите шрифт.","Укажіть шрифт."));
-                return result with{Font=font.Text.Trim(),Points=Number(size,10,180),Background=Color(background.Text),Foreground=Color(foreground.Text),
+
+                return result with{Points=Number(size,10,180),Background=Color(background.Text),Foreground=Color(foreground.Text),
                     Band=Number(band,12,45),Opacity=Number(opacity,0,100)};
             }
             async Task Run(bool save)

@@ -395,7 +395,9 @@ static partial class JarvisChecks
         await Send("2");await Send("Напиши Богдан: Во сколько встреча?");
         Check(sent.Count==2&&sent[0].Contact.ChatId==11&&sent[1].Question=="Во сколько встреча?"&&ends==0,"Recipient choice and parallel jobs");
         await Send("Очередь");Check(Last().Contains("Наша песня"),"UI remains responsive");
-        respond=true;await Wait(()=>ends==2);
+        // The bridge releases its ticket before the UI publishes the final reply.
+        bool Finished(int count)=>ends==count&&Get<System.Collections.IDictionary>(w,"conversations").Count==0;
+        respond=true;await Wait(()=>Finished(2));
         Check(sent.Count==2&&Get<int>(w,"previewSlide")==1,"No third-party commands");
         await Send("Прочитай переписку с Богдан");
         Check(history==1&&new JarvisJournal(store.DirectoryPath).Read().Messages.All(m=>!m.Text.Contains("transient secret")),"Requested private history not archived");
@@ -423,7 +425,7 @@ static partial class JarvisChecks
             return Task.FromResult(JsonSerializer.SerializeToElement(result,BridgeProtocol.JsonOptions));
         };
         await Send("Попроси у «Богдан» список песен на завтра");
-        await Wait(()=>ends==5,4000);
+        await Wait(()=>Finished(5),4000);
         Check(sent.Count==sentBefore+3&&sent.Skip(sentBefore).All(d=>d.Contact==bob)&&
             sent[^2].Question.Contains("завтра")&&sent[^1].Question.Contains("названия")&&Last().Contains("Названий получено · 3"),
             "Scoped follow-ups stay in the same private chat and deliver one list");
@@ -442,14 +444,14 @@ static partial class JarvisChecks
         await Wait(()=>Get<CancellationTokenSource?>(w,"assistantWork")==null);
         Check(active.SongQueue.Count==2&&Last().Contains("Уже в очереди · 2"),"Repeat list confirmation does not duplicate queue");
         await Send("Напиши Богдан: Во сколько встреча?");
-        await Wait(()=>ends==6,4000);
+        await Wait(()=>Finished(6),4000);
         Check(sent.Count==6&&Last().Contains("неполный"),"One literal send, no autonomous extra question");
         if(!live)
         {
             fake.Reply="Где и во сколько встречаемся?";
             replies.Enqueue(["В 18:30"]);replies.Enqueue(["В малом зале"]);
             await Send("Уточни у «Богдан» где и во сколько встречаемся");
-            await Wait(()=>ends==8,4000);
+            await Wait(()=>Finished(8),4000);
             Check(sent[^1].Question=="А где встречаемся?"&&Last().Contains("Время и место указаны")&&
                 Last().Contains("18:30")&&Last().Contains("В малом зале"),"Meeting summary includes both replies");
         }

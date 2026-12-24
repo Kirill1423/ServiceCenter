@@ -12,7 +12,7 @@ public sealed partial class MainWindow
 {
     void ProjectionSettings(StackPanel form)
     {
-        var draft=state.ActiveProjection with{};
+        var draft=state.ActiveProjection.Normalize();
         var profiles=new ComboBox{ItemsSource=state.ProjectionProfiles,SelectedItem=state.ActiveProjection,
             Margin=new Thickness(3),Tag="ProjectionProfiles"};
         var active=Text("",true);active.Margin=new Thickness(3,0,3,4);
@@ -127,7 +127,7 @@ public sealed partial class MainWindow
         }
         void LoadDraft()
         {
-            draft=(profiles.SelectedItem as ProjectionProfile??state.ActiveProjection) with{};
+            draft=(profiles.SelectedItem as ProjectionProfile??state.ActiveProjection).Normalize();
             saveRow.Visibility=Visibility.Collapsed;errors.Clear();
             apply.IsEnabled=copy.IsEnabled=section.IsEnabled=true;
             Fields();Refresh();
@@ -165,7 +165,7 @@ public sealed partial class MainWindow
         section.SelectionChanged+=(_,_)=>{Fields();Refresh();};
         void Preset(ProjectionProfile preset)
         {
-            LoadDraft();draft=preset with{Id=draft.Id,Name=draft.Name};
+            LoadDraft();draft=preset.Normalize() with{Id=draft.Id,Name=draft.Name};
             Fields();Refresh();
         }
         void Row(string label,FrameworkElement element)
@@ -261,7 +261,9 @@ public sealed partial class MainWindow
                            "Зміни видно в перегляді. Збережіть варіант через ⋯ або застосуйте до цього профілю."),true));
                     break;
                 case 1:
-                    Family("ProjectionFont",T("Шрифт","Шрифт"),draft.Font,v=>draft.Font=v);
+                    Family("ProjectionFont",T("Шрифт Библии","Шрифт Біблії"),draft.Font,v=>draft.Font=v);
+                    Family("ProjectionSongFont",T("Шрифт песен","Шрифт пісень"),draft.SongFont??draft.Font,v=>draft.SongFont=v);
+                    if(draft.Songs=="original")fields.Children.Add(Text(T("В режиме «Как в файле» сохраняется шрифт презентации.","У режимі «Як у файлі» зберігається шрифт презентації."),true));
                     ColorField("ProjectionTextColor",T("Цвет текста","Колір тексту"),draft.Foreground,v=>draft.Foreground=v);
                     Toggle("ProjectionBold",T("Жирный шрифт","Жирний шрифт"),draft.Bold,v=>draft.Bold=v);
                     Toggle("ProjectionShadow",T("Тень","Тінь"),draft.Shadow,v=>draft.Shadow=v);

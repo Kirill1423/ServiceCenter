@@ -13,6 +13,7 @@ public sealed class BibleVerseText : FrameworkElement
 {
     public string Text {get;}
     public double FontSize {get;}
+    internal string FontName {get;}
     readonly FormattedText formatted;
     readonly Brush fill;
     readonly Pen? outline;
@@ -22,7 +23,7 @@ public sealed class BibleVerseText : FrameworkElement
         :this(text,font,size,width,fill,new ProjectionProfile(),false){}
     internal BibleVerseText(string text,FontFamily font,double size,double width,Brush fill,ProjectionProfile profile,bool caption)
     {
-        Text=text;FontSize=size;Width=width;this.fill=fill;
+        Text=text;FontSize=size;FontName=font.Source;Width=width;this.fill=fill;
         formatted=MeasureText(text,font,size,width,profile,caption);
         Height=formatted.Height+8;
         if(profile.Stroke>0)outline=new Pen(BibleSlides.Paint(profile.StrokeColor),Math.Min(12,size*profile.Stroke/100)){LineJoin=PenLineJoin.Round};
@@ -117,7 +118,7 @@ public static class BibleSlides
     internal static Canvas Song(string lyrics,ProjectionProfile profile,Brush? shared=null)
     {
         var lower=profile.Songs=="lower";
-        var p=profile with{LowerThird=lower};
+        var p=profile with{LowerThird=lower,Font=profile.SongFont??profile.Font};
         var background=shared??Background(p);
         if(lower)
         {

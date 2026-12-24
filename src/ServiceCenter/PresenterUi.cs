@@ -42,10 +42,7 @@ public sealed partial class MainWindow
             catch{document.Archive?.Dispose();throw;}
             if(closingWindow||cancellation.IsCancellationRequested){document.Archive?.Dispose();return;}
             StyleSong(document,state.ActiveProjection);
-            var previous=presenterDocument;
-            RecordOpening(path,document);
-            bool sameSong=string.Equals(state.OpenSong,path,StringComparison.OrdinalIgnoreCase);presenterDocument=document;ResetPresentationFrames();previous?.Archive?.Dispose();thumbnailCache.Clear();previewSlide=RestoredSlide(path,document.Slides.Count);state.BiblePreviewActive=false;presentationTitle=Path.GetFileNameWithoutExtension(path);state.OpenSong=path;if(!sameSong||CurrentMusicPath==null)OfferSongTrack(path);RefreshQueue();CloseSearch();
-            if(mode!="presenter")Switch("presenter");else Presenter();AddHistory(T("Открыто в докладчике: ","Відкрито в доповідачі: ")+Path.GetFileNameWithoutExtension(path));Persist();status.Text=document.RenderWarning??(document.HasUnsupported?T("Есть неподдержанные элементы. Проверьте оформление, исходник доступен через ПКМ.","Є непідтримувані елементи. Перевірте оформлення, оригінал доступний через ПКМ."):path.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase)?T("PDF импортирован страницами-изображениями. Вывод выключен.","PDF імпортовано як зображення сторінок. Виведення вимкнено."):T("Презентация открыта. Вывод выключен.","Презентацію відкрито. Виведення вимкнено."));
+            ActivatePresentation(path,document);
         }catch(OperationCanceledException){}
         catch(Exception e){if(!cancellation.IsCancellationRequested){Badge(path).Update(PreparationState.Failed,state.Language=="uk");preparation?.Opened(path,null);ReportError(T("Не удалось открыть презентацию","Не вдалося відкрити презентацію"),e,T("Повторить","Повторити"),()=>OpenPresenter(path));}}
         finally{
@@ -54,6 +51,15 @@ public sealed partial class MainWindow
             if(ReferenceEquals(presenterOpenCancel,cancellation)){
                 resumeFile=null;
                 preparation?.Foreground(false);presenterOpenCancel=null;presenterLoadingPrevious=null;if(loadingView!=null&&ReferenceEquals(center.Content,loadingView)&&!closingWindow)center.Content=previousView;}}
+    }
+    void ActivatePresentation(string path,PresenterDocument document,int? initialSlide=null)
+    {
+            var previous=presenterDocument;
+            RecordOpening(path,document);
+            bool sameSong=string.Equals(state.OpenSong,path,StringComparison.OrdinalIgnoreCase);presenterDocument=document;ResetPresentationFrames();previous?.Archive?.Dispose();thumbnailCache.Clear();var restored=RestoredSlide(path,document.Slides.Count);previewSlide=initialSlide??restored;state.BiblePreviewActive=false;presentationTitle=Path.GetFileNameWithoutExtension(path);state.OpenSong=path;if(!sameSong||CurrentMusicPath==null)OfferSongTrack(path);RefreshQueue();CloseSearch();
+            if(mode!="presenter")Switch("presenter");else Presenter();AddHistory(T("Открыто в докладчике: ","Відкрито в доповідачі: ")+Path.GetFileNameWithoutExtension(path));
+            if(initialSlide.HasValue)Schedule();else Persist();
+            status.Text=document.RenderWarning??(document.HasUnsupported?T("Есть неподдержанные элементы. Проверьте оформление, исходник доступен через ПКМ.","Є непідтримувані елементи. Перевірте оформлення, оригінал доступний через ПКМ."):path.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase)?T("PDF импортирован страницами-изображениями. Вывод выключен.","PDF імпортовано як зображення сторінок. Виведення вимкнено."):T("Презентация открыта. Вывод выключен.","Презентацію відкрито. Виведення вимкнено."));
     }
     void OpenPresentationDialog(){var dialog=new OpenFileDialog{Filter="Презентации|*.pptx;*.ppt;*.pdf|Изображения|*.png;*.jpg;*.jpeg"};if(dialog.ShowDialog(this)==true){if(new[]{".png",".jpg",".jpeg"}.Contains(Path.GetExtension(dialog.FileName).ToLowerInvariant()))OpenPicture(dialog.FileName);else OpenPresenter(dialog.FileName);}}
     void OpenPicture(string path){try{var imported=Path.Combine(store.DirectoryPath,"image-"+Guid.NewGuid().ToString("N")+".pptx");DeckFactory.FromPicture(imported,path);OpenPresenter(imported);}catch(Exception e){ReportError(T("Не удалось открыть изображение","Не вдалося відкрити зображення"),e);}}

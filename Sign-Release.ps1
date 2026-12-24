@@ -49,6 +49,7 @@ try{
         }
         $ru
         ''
+        "[Хор, шрифты и видео](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/53-update-0325.md)"
         "[Обзор слайдов и анимации](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/52-update-0324.md)"
         "[Поручения в Telegram](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/51-update-0323.md)"
         "[Подключение двух ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"
@@ -67,6 +68,7 @@ try{
         }
         $uk
         ''
+        "[Хор, шрифти й відео](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/53-update-0325.md)"
         "[Огляд слайдів та анімації](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/52-update-0324.md)"
         "[Доручення в Telegram](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/51-update-0323.md)"
         "[Підключення двох ПК](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/45-update-0314.md)"

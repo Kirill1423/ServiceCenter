@@ -39,9 +39,10 @@ public sealed partial class MainWindow
             VideoMessage(T("Файл не найден. Проверьте подключение диска.","Файл не знайдено. Перевірте підключення диска."),true);
             RefreshVideo();return;
         }
-        var session=video=new VideoSession(source,Path.Combine(store.DirectoryPath,"video")){Muted=videoMuted};
+        var session=video=new VideoSession(source,Path.Combine(store.DirectoryPath,"video")){Muted=videoMuted,UseComposition=!state.VideoCompatibility};
         VideoMessage(T("Открытие видео…","Відкриття відео…"));
         session.Preview+=element=>{if(video==session)videoSlot.Child=element;};
+        session.Progress+=()=>{if(session==video)RefreshVideoTime();};
         session.Changed+=()=>
         {
             if(video!=session)return;
@@ -58,7 +59,8 @@ public sealed partial class MainWindow
         {
             if(video!=session)return;
             ReleaseVideo();
-            string message=reason=="runtime"?T("Для просмотра нужен Microsoft Edge WebView2 Runtime.","Для перегляду потрібен Microsoft Edge WebView2 Runtime."):
+            string message=reason=="composition"?T("Не удалось вывести видео. Включите режим совместимости в настройках экрана вывода.","Не вдалося показати відео. Увімкніть режим сумісності в налаштуваннях екрана виведення."):
+                reason=="runtime"?T("Для просмотра нужен Microsoft Edge WebView2 Runtime.","Для перегляду потрібен Microsoft Edge WebView2 Runtime."):
                 session.Online?T("YouTube недоступен. Проверьте сеть и разрешение на встроенный просмотр.","YouTube недоступний. Перевірте мережу та дозвіл на вбудований перегляд."):
                 T("Не удалось воспроизвести видео. Проверьте файл и кодеки или выберите MP4 (H.264).","Не вдалося відтворити відео. Перевірте файл і кодеки або виберіть MP4 (H.264).");
             VideoMessage(message,true);RefreshVideo();status.Text=message;
@@ -69,7 +71,8 @@ public sealed partial class MainWindow
     {
         var old=video;video=null;
         RemoveVideoScreen(false);
-        videoSlot.Child=null;old?.Dispose();seekingVideo=false;
+        var view=videoSlot.Child as VideoView;
+        videoSlot.Child=null;view?.Dispose();old?.Dispose();seekingVideo=false;
     }
     void StopMusicForVideo()
     {
@@ -103,7 +106,12 @@ public sealed partial class MainWindow
         videoSend.IsEnabled=readyToPlay&&!live;
         videoHide.IsEnabled=live||output?.Live==true;
         videoSound.Content=videoMuted?T("Включить звук","Увімкнути звук"):T("Без звука","Без звуку");
+        RefreshVideoTime();
+    }
+    void RefreshVideoTime()
+    {
         double time=video?.Position??0,total=video?.Duration??0;
+        bool readyToPlay=video?.Ready==true;
         if(!seekingVideo)
         {
             videoSeek.IsEnabled=readyToPlay&&total>0;videoSeek.Maximum=Math.Max(1,total);
@@ -154,6 +162,7 @@ public sealed partial class MainWindow
         videoScreen=null;videoDisplay=null;
         var content=window.Content as UIElement;window.Content=null;
         if(restore&&video?.SingleSurface==true&&content!=null)videoSlot.Child=content;
+        if(content is VideoView view)view.Dispose();
         if(!closed)window.Close();
         status.Text=T("Показ видео выключен","Показ відео вимкнено");
     }

@@ -50,6 +50,16 @@ public sealed partial class MainWindow
             }
             catch(Exception e){ReportError(T("Не удалось обновить вывод","Не вдалося оновити виведення"),e);}
         }));
+        form.Children.Add(new TextBlock{Text=T("Локальное видео","Локальне відео"),Style=(Style)FindResource("SectionHeading")});
+        var compatibility=new CheckBox{Tag="VideoCompatibility",Content=T("Режим совместимости (WPF)","Режим сумісності (WPF)"),
+            IsChecked=state.VideoCompatibility};
+        compatibility.Click+=(_,_)=>{
+            state.VideoCompatibility=compatibility.IsChecked==true;
+            if(!TryPersist()){state.VideoCompatibility=!state.VideoCompatibility;compatibility.IsChecked=state.VideoCompatibility;}
+        };
+        form.Children.Add(compatibility);
+        form.Children.Add(Text(T("По умолчанию используется Windows Composition. Если изображение пропадает или дёргается, включите режим совместимости и откройте видео заново.",
+            "Типово використовується Windows Composition. Якщо зображення зникає або сіпається, увімкніть режим сумісності й відкрийте відео знову."),true));
         form.Children.Add(Text(T("Профиль на этом компьютере · ","Профіль на цьому комп’ютері · ")+state.ActiveProjection.Name));
         form.Children.Add(Button(T("Оформление и фон экрана","Оформлення й тло екрана"),()=>SelectSettingsCategory("projection")));
     }

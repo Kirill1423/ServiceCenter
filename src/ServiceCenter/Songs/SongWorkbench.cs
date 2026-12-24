@@ -10,6 +10,30 @@ namespace ServiceCenter;
 public sealed partial class MainWindow
 {
     string SongDestination=>string.IsNullOrWhiteSpace(state.SongExportDirectory)?Path.Combine(MaterialDirectory,"Песни"):state.SongExportDirectory;
+    ComboBox SongFontPicker(string tag,string label)
+    {
+        var picker=new ComboBox{Tag=tag,Margin=new Thickness(3),MaxDropDownHeight=310,IsTextSearchEnabled=true};
+        System.Windows.Automation.AutomationProperties.SetName(picker,label);
+        return picker;
+    }
+
+    void LoadSongFonts(ComboBox picker,SongTemplate template)
+    {
+        var names=Fonts.SystemFontFamilies.Select(f=>f.Source).Where(ProjectionProfile.ValidFont)
+            .Append(template.Font).Distinct(StringComparer.OrdinalIgnoreCase).Order().ToList();
+        if(template.Sample!=null)names.Insert(0,T("Как в образце PPTX","Як у зразку PPTX"));
+        picker.ItemsSource=names;
+        picker.SelectedIndex=template.Sample!=null&&!template.OverrideSampleFont?0:
+            names.FindIndex(n=>n.Equals(template.Font,StringComparison.OrdinalIgnoreCase));
+    }
+
+    static SongTemplate WithSongFont(SongTemplate style,ComboBox picker)
+    {
+        if(style.Sample!=null&&picker.SelectedIndex==0)return style with{OverrideSampleFont=false};
+        if(picker.SelectedItem is not string face||!ProjectionProfile.ValidFont(face))return style;
+        return style with{Font=face,OverrideSampleFont=style.Sample!=null};
+    }
+
     ComboBox TemplatePicker(bool key)
     {
         var templates=state.SongTemplates.Where(x=>x.Key==key).ToList();
@@ -138,6 +162,17 @@ public sealed partial class MainWindow
         var hall=TemplatePicker(false);var key=TemplatePicker(true);
         fields.Children.Add(SongColumns(Text(T("Шаблон зала","Шаблон зали"),true),Text(T("Шаблон хромакея","Шаблон хромакею"),true)));
         fields.Children.Add(SongColumns(hall,key));
+        var hallLabel=T("Шрифт для зала","Шрифт для зали");
+        var keyLabel=T("Шрифт для хромакея","Шрифт для хромакею");
+        var hallFont=SongFontPicker("SongHallFont",hallLabel);
+        var keyFont=SongFontPicker("SongKeyFont",keyLabel);
+        fields.Children.Add(SongColumns(Text(hallLabel,true),Text(keyLabel,true)));
+        fields.Children.Add(SongColumns(hallFont,keyFont));
+        fields.Children.Add(Text(T("Выбор действует для этого преобразования. Постоянный шрифт задаётся в настройках шаблонов песен.",
+            "Вибір діє для цього перетворення. Постійний шрифт задається в налаштуваннях шаблонів пісень."),true));
+        LoadSongFonts(hallFont,(SongTemplate)hall.SelectedItem);
+        LoadSongFonts(keyFont,(SongTemplate)key.SelectedItem);
+        SongTemplate SelectedStyle(ComboBox selector)=>WithSongFont((SongTemplate)selector.SelectedItem,selector==hall?hallFont:keyFont);
         var folderRow=new DockPanel();
         var destination=Button(T("Папка результата…","Папка результату…"),()=>{
             var choose=new OpenFolderDialog();
@@ -163,8 +198,8 @@ public sealed partial class MainWindow
         }
         var save=Button(write?T("Создать PPTX","Створити PPTX"):T("Преобразовать список","Перетворити список"),()=>_=Work(async token=>{
             var sources=Sources();var dest=SongDestination;
-            SongTemplate[] templates=choice.SelectedIndex switch{1=>[(SongTemplate)hall.SelectedItem],2=>[(SongTemplate)key.SelectedItem],
-                _=>[(SongTemplate)hall.SelectedItem,(SongTemplate)key.SelectedItem]};
+            SongTemplate[] templates=choice.SelectedIndex switch{1=>[SelectedStyle(hall)],2=>[SelectedStyle(key)],
+                _=>[SelectedStyle(hall),SelectedStyle(key)]};
             results.Children.Clear();
             var progress=new Progress<(int Index,string Name)>(p=>{
                 if(operation?.Token==token)statusLine.Text=$"{p.Index} / {sources.Length}    ·    {p.Name}";
@@ -192,7 +227,7 @@ public sealed partial class MainWindow
         void Preview(ComboBox selector)=>_=Work(async token=>{
             var input=inputList.SelectedItem as SongInput??Sources()[0];
             statusLine.Text=T("Готовлю предпросмотр…","Готую перегляд…");
-            await PreviewGeneratedSong(preview,input,(SongTemplate)selector.SelectedItem,token);
+            await PreviewGeneratedSong(preview,input,SelectedStyle(selector),token);
             statusLine.Text="";_=Dispatcher.BeginInvoke(()=>preview.BringIntoView());
         });
         actions.Children.Add(Button(T("Просмотр зала","Перегляд зали"),()=>Preview(hall)));
@@ -200,7 +235,9 @@ public sealed partial class MainWindow
         fields.Children.Add(actions);panel.Children.Add(cancel);panel.Children.Add(statusLine);panel.Children.Add(preview);panel.Children.Add(results);
         void Dirty(){preview.Content=null;results.Children.Clear();statusLine.Text="";}
         lyrics.TextChanged+=(_,_)=>Dirty();title.TextChanged+=(_,_)=>Dirty();
-        hall.SelectionChanged+=(_,_)=>Dirty();key.SelectionChanged+=(_,_)=>Dirty();
+        hall.SelectionChanged+=(_,_)=>{if(hall.SelectedItem is SongTemplate style)LoadSongFonts(hallFont,style);Dirty();};
+        key.SelectionChanged+=(_,_)=>{if(key.SelectedItem is SongTemplate style)LoadSongFonts(keyFont,style);Dirty();};
+        hallFont.SelectionChanged+=(_,_)=>Dirty();keyFont.SelectionChanged+=(_,_)=>Dirty();
         choice.SelectionChanged+=(_,_)=>results.Children.Clear();
         inputList.SelectionChanged+=(_,_)=>preview.Content=null;
         presenterOpenCancel?.Cancel();CloseSearch();center.Content=panel;workScroll.ScrollToTop();

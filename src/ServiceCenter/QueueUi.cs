@@ -32,6 +32,7 @@ public sealed partial class MainWindow
         savedQueuePicker.SelectionChanged+=(_,_)=>{if(!buildingQueue&&savedQueuePicker.SelectedItem is QueueOption{Id:Guid id})LoadSongQueue(id);else if(!buildingQueue&&savedQueuePicker.SelectedItem is QueueOption{Id:null}){state.SavedQueueId=null;Persist();UpdateSavedQueuePicker();}};
         heading.Children.Add(savedQueuePicker);
         var actions=new WrapPanel();actions.Children.Add(Button(T("Сохранить","Зберегти"),()=>{if(state.SavedQueueId is Guid id){SongQueues.Update(state,id);Persist();UpdateSavedQueuePicker();}else QueueNameDialog(false);}));
+        var choir=Button("Хор",OpenChoir);choir.Tag="Choir";choir.ToolTip=T("Выбрать песню по первым словам","Вибрати пісню за першими словами");actions.Children.Add(choir);
         var more=Button("⋯",()=>{});more.ContextMenu=new ContextMenu();
         void Menu(string label,Action run,Func<bool>? enabled=null){var item=new MenuItem{Header=label};item.Click+=(_,_)=>run();more.ContextMenu.Items.Add(item);more.ContextMenu.Opened+=(_,_)=>item.IsEnabled=enabled?.Invoke()??true;}
         Menu(T("Создать песню…","Створити пісню…"),()=>SongWorkbench());

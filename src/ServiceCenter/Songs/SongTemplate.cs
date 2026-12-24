@@ -11,6 +11,7 @@ public sealed record SongTemplate
     public int Page {get;init;}=1;
     public int Lines {get;init;}=4;
     public string Font {get;init;}="Arial";
+    public bool OverrideSampleFont {get;init;}
     public int Points {get;init;}=72;
     public string Background {get;init;}="#000000";
     public string Foreground {get;init;}="#FFFFFF";

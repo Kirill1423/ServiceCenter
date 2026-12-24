@@ -21,17 +21,24 @@ internal sealed partial class VideoSession(string source,string root) : IDisposa
     public bool Playing{get;private set;}
     public double Position{get;private set;}
     public double Duration{get;private set;}
-    public bool Muted {get=>muted;set{muted=value;if(player!=null)player.IsMuted=value;Send("mute",value?1:0);}}
+    public bool Muted {get=>muted;set{muted=value;if(player!=null)player.IsMuted=value;if(native!=null)native.IsMuted=value;Send("mute",value?1:0);}}
     public event Action<FrameworkElement>? Preview;
-    public event Action? Changed,Ended;
+    public event Action? Changed,Ended,Progress;
     public event Action<string>? Failed;
-    public FrameworkElement? Mirror()=>frame==null?null:new Image{Source=frame,Stretch=Stretch.Uniform};
+    public FrameworkElement? Mirror()=>composition!=null?new VideoView(composition,error=>{
+        System.Diagnostics.Trace.WriteLine(error);
+        if(!disposed&&composition!=null)CompositionFailed();
+    }):frame==null?null:new Image{Source=frame,Stretch=Stretch.Uniform};
     public void Open()
     {
         if(disposed)return;
         timer.Tick+=Tick;
         timer.Start();
         if(Online||Path.GetExtension(source).Equals(".webm",StringComparison.OrdinalIgnoreCase)){OpenBrowser();return;}
+        if(UseComposition)OpenComposition();else OpenWpf();
+    }
+    void OpenWpf()
+    {
         deadline=DateTime.UtcNow.AddSeconds(12);
         try
         {
@@ -54,29 +61,34 @@ internal sealed partial class VideoSession(string source,string root) : IDisposa
     void Tick(object? sender,EventArgs args)
     {
         if(disposed)return;
-        if(!Ready&&DateTime.UtcNow>deadline){if(player!=null)OpenBrowser();else Fail("timeout");return;}
-        if(!Ready||player==null||!Playing)return;
-        Position=player.Position.TotalSeconds;
+        if(!Ready&&DateTime.UtcNow>deadline){if(native!=null)CompositionFailed();else if(player!=null)OpenBrowser();else Fail("timeout");return;}
+        if(!Ready||!Playing)return;
+        if(native!=null)Position=native.PlaybackSession.Position.TotalSeconds;
+        else if(player!=null)Position=player.Position.TotalSeconds;
+        else return;
         if(Duration>0&&Position>=Duration){Finish();return;}
-        Changed?.Invoke();
+        if(Progress!=null)Progress.Invoke();else Changed?.Invoke();
     }
     public void Play()
     {
         if(disposed||!Ready)return;
-        if(player!=null){player.Play();Playing=true;}
+        if(native!=null){native.Play();Playing=true;}
+        else if(player!=null){player.Play();Playing=true;}
         else Send("play");
         Changed?.Invoke();
     }
     public void Pause()
     {
         if(disposed||!Ready)return;
+        if(native!=null){native.Pause();Position=native.PlaybackSession.Position.TotalSeconds;}
         player?.Pause();Send("pause");Playing=false;Changed?.Invoke();
     }
     public void Seek(double time)
     {
         if(disposed||!Ready||Duration<=0||!double.IsFinite(time))return;
         Position=Math.Clamp(time,0,Duration);
-        if(player!=null)player.Position=TimeSpan.FromSeconds(Position);
+        if(native!=null)native.PlaybackSession.Position=TimeSpan.FromSeconds(Position);
+        else if(player!=null)player.Position=TimeSpan.FromSeconds(Position);
         else Send("seek",Position);
         Changed?.Invoke();
     }
@@ -93,6 +105,6 @@ internal sealed partial class VideoSession(string source,string root) : IDisposa
     {
         if(disposed)return;
         disposed=true;timer.Stop();timer.Tick-=Tick;
-        ReleaseNative();CloseBrowser();
+        CloseComposition();ReleaseNative();CloseBrowser();
     }
 }

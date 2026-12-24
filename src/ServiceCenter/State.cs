@@ -161,6 +161,7 @@ public sealed class AppState
     public List<string> Roots {get;set;}=new();
     public List<string> SongQueue {get;set;}=new();
     public List<string> VideoPlaylist {get;set;}=new();
+    public bool VideoCompatibility {get;set;}
     public int VideoIndex {get;set;}=-1;
     public List<SavedSongQueue> SavedQueues {get;set;}=new();
     public Guid? SavedQueueId {get;set;}

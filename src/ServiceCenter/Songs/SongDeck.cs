@@ -90,6 +90,18 @@ internal sealed class SongDeck : IDisposable
             width-=((double?)props.Attribute("lIns")??91440)+((double?)props.Attribute("rIns")??91440);
             height-=((double?)props.Attribute("tIns")??45720)+((double?)props.Attribute("bIns")??45720);
             if(width<Emu||height<Emu||!double.IsFinite(width+height))throw Unsupported();
+            if(style.Sample!=null&&style.OverrideSampleFont)
+            {
+                var latin=run.Element(A+"latin");
+                if(latin==null)
+                {
+                    latin=new XElement(A+"latin");
+                    // DrawingML orders font children before symbols, links and extensions.
+                    var after=run.Elements().FirstOrDefault(e=>e.Name.LocalName is "ea" or "cs" or "sym" or "hlinkClick" or "hlinkMouseOver" or "rtl" or "extLst");
+                    if(after==null)run.Add(latin);else after.AddBeforeSelf(latin);
+                }
+                latin.SetAttributeValue("typeface",style.Font);
+            }
             string font=(string?)run.Element(A+"latin")?.Attribute("typeface")??style.Font;
             if(!ProjectionProfile.ValidFont(font)||font.StartsWith('+'))font="Arial";
             int points=Math.Clamp(((int?)run.Attribute("sz")??style.Points*100)/100,1,240);

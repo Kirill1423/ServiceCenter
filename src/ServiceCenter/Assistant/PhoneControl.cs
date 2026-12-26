@@ -16,9 +16,9 @@ internal sealed partial class JarvisBotSession
         "/pc 1 — основний · /pc 2 — другий · /pc both — обидва")+
         (p.Has(BotRights.Projector)?T("\n/show — показать · /hide — скрыть\n/next — далее · /prev — назад",
         "\n/show — показати · /hide — сховати\n/next — далі · /prev — назад"):"")+
-        (p.Has(BotRights.Status)?"\n/queue 1 · /find "+T("текст или ссылка","текст або посилання"):"")+
-        (p.Has(BotRights.Projector)?"\n/open 2 · /verse Ін 3:16 · /shot":"")+
-        (p.Has(BotRights.Media)?"\n/music play|pause|stop\n/video play|pause|stop|show":"")+
+        (p.Has(BotRights.Queue)?"\n/queue 1":"")+(p.Has(BotRights.Search)?"\n/find "+T("текст или ссылка","текст або посилання"):"")+
+        (p.Has(BotRights.Projector)?"\n/open 2":"")+(p.Has(BotRights.Verse|BotRights.Projector)?"\n/verse Ін 3:16":"")+(p.Has(BotRights.Shot)?"\n/shot":"")+
+        (p.Has(BotRights.Media)?"\n/music play|pause|stop":"")+(p.Has(BotRights.Video)?"\n/video play|pause|stop"+(p.Has(BotRights.Projector)?"|show":""):"")+
         (p.Admin?T("\n/lock — запретить управление · /unlock — разрешить","\n/lock — заборонити керування · /unlock — дозволити"):"");
     async Task<bool> PhoneText(BotPerson person,string text,long age)
     {
@@ -31,7 +31,7 @@ internal sealed partial class JarvisBotSession
             else
             {
                 PhoneTarget? choice=key switch{"/pc 1"=>PhoneTarget.Primary,"/pc 2"=>PhoneTarget.Secondary,"/pc both"=>PhoneTarget.Both,_=>null};
-                if(choice.HasValue)targets[id]=choice.Value;
+                if(choice.HasValue){targets[id]=choice.Value;Audit(id,"pc","selected",choice.Value);}
                 await Tell(id,TargetName(targets.GetValueOrDefault(id))+"\n"+Controls(person));
             }
             return true;
@@ -50,14 +50,20 @@ internal sealed partial class JarvisBotSession
             "/lock"=>PhoneAction.Lock,"/unlock"=>PhoneAction.Unlock,_=>null}};
         if(action==null)return false;
         bool allowed=action switch{
-            PhoneAction.Status or PhoneAction.Queue or PhoneAction.Find=>person.Has(BotRights.Status),
+            PhoneAction.Status=>person.Has(BotRights.Status),
+            PhoneAction.Queue=>person.Has(BotRights.Queue),
+            PhoneAction.Find=>person.Has(BotRights.Search),
+            PhoneAction.Verse=>person.Has(BotRights.Verse|BotRights.Projector),
+            PhoneAction.Shot=>person.Has(BotRights.Shot),
             PhoneAction.Music=>person.Has(BotRights.Media),
-            PhoneAction.Video=>person.Has(BotRights.Media)&&(arg!="show"||person.Has(BotRights.Projector)),
+            PhoneAction.Video=>person.Has(BotRights.Video)&&(arg!="show"||person.Has(BotRights.Projector)),
             PhoneAction.Lock or PhoneAction.Unlock=>person.Admin,
             _=>person.Has(BotRights.Projector)};
+        bool stale=action is not (PhoneAction.Status or PhoneAction.Find or PhoneAction.Queue)&&(age is < -2 or > 5);
+        Audit(id,action.Value.ToString(),!allowed?"denied":arg.Length>160?"invalid":stale?"expired":"requested",targets.GetValueOrDefault(id));
         if(!allowed)await Tell(id,Denied());
         else if(arg.Length>160)await Tell(id,Controls(person));
-        else if(action is not (PhoneAction.Status or PhoneAction.Find or PhoneAction.Queue)&&(age is < -2 or > 5))
+        else if(stale)
             await Tell(id,T("Команда устарела. Повторите её.","Команда застаріла. Повторіть її."));
         else
         {

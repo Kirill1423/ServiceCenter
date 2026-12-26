@@ -28,6 +28,9 @@ public sealed partial class MainWindow
                 serviceSaveAt=Environment.TickCount64+15000;
                 TryPersist();
             }
+            if(ServiceRunning&&phoneBot is {Ready:true} bot)
+                bot.Observe(computerPair is {Saved:true}?computerOnline:null,state.PhoneLocked,state.OutputDevice!=""?outputDeviceLost:null,
+                    computerOnline?peerPhone?.Locked:null,computerOnline?peerPhone?.DisplayLost:null);
             CheckService();
         };
         Closed+=(_,_)=>{serviceTimer.Stop();serviceCheck?.Cancel();};

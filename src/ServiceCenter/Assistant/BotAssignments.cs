@@ -34,10 +34,11 @@ internal sealed partial class JarvisBotSession
         var desktop=new BotPerson(0,T("Оператор ПК","Оператор ПК"));
         var task=new Assignment(desktop,text,name,chat,lifetime)
             {State=T("Жду ответа","Очікую відповідь")};
-        Keep(task);
+        Audit(0,"task","requested");Keep(task);
         return (label,report)=>{
             task.Stop=null;task.State=label;
             if(report.Length>0)task.Report=report;
+            Audit(0,"task","finished");SharedAssignment(task);
         };
     }
     void Keep(Assignment item)
@@ -61,7 +62,7 @@ internal sealed partial class JarvisBotSession
         DropOffers();
         if(Regex.IsMatch(text,@"(?i)^(?:/tasks|поручения|доручення|(?:покажи )?(?:все |всі |активные |активні )?(?:поручения|доручення|задачи|завдання)|чем ты сейчас занят|чим ти зараз зайнятий|чем ты сейчас занимаешься|какие (?:задачи|поручения)(?: сейчас)?(?: выполняются| активны| ещё не выполнены)?|які (?:завдання|доручення)(?: зараз)?(?: активні| виконуються)?)[?.!]*$"))
         {
-            if(!MaySend(id))await Tell(id,Denied());else await Board(id);
+            Audit(id,"tasks",MaySend(id)?"requested":"denied");if(!MaySend(id))await Tell(id,Denied());else await Board(id);
             return true;
         }
         if(text is "/cancel" or "Отмена" or "отмена" or "Скасувати" or "скасувати")
@@ -82,6 +83,7 @@ internal sealed partial class JarvisBotSession
         }
         if(text=="/memory")
         {
+            Audit(id,"memory",p.Has(BotRights.Chat)?"requested":"denied");
             if(!p.Has(BotRights.Chat))await Tell(id,Denied());
             else await Tell(id,T("Общие заметки","Спільні нотатки")+"\n"+facts());
             return true;
@@ -89,15 +91,15 @@ internal sealed partial class JarvisBotSession
         var note=Regex.Match(text,@"(?i)^(?:запомни|запам[’'ʼ]?ятай|/remember)[ ,:]+(.+)$");
         if(note.Success)
         {
-            if(!p.Admin||Remember==null){await Tell(id,Denied());return true;}
+            if(!p.Admin||Remember==null){Audit(id,"remember","denied");await Tell(id,Denied());return true;}
             bool saved=false;
             try{saved=await Remember(note.Groups[1].Value.Trim(),life.Token);}catch{}
-            await Tell(id,saved?T("Добавлено в общие заметки.","Додано до спільних нотаток."):
+            Audit(id,"remember",saved?"saved":"failed");await Tell(id,saved?T("Добавлено в общие заметки.","Додано до спільних нотаток."):
                 T("Запись не сохранена. Проверьте память на ПК.","Запис не збережено. Перевірте пам’ять на ПК."));
             return true;
         }
         if(!Regex.IsMatch(text,@"(?i)^(?:попроси(?:те|ть)?|попросіть|узнай(?:те)?|дізнайся|спитай(?:те)?|уточни(?:те)?|запитай(?:те)?|спроси(?:те)?|напиши(?:те)?|отправь|надішли)\s"))return false;
-        if(!MaySend(id)||Prepare==null){await Tell(id,Denied());return true;}
+        Audit(id,"draft",MaySend(id)?"requested":"denied");if(!MaySend(id)||Prepare==null){await Tell(id,Denied());return true;}
         if(jobs.ContainsKey(id)||jobs.Count>=3){await Tell(id,T("Дождитесь ответа и повторите.","Зачекайте на відповідь і повторіть."));return true;}
         offers.Remove(id);
         _=PrepareOffer(id,text);
@@ -159,16 +161,16 @@ internal sealed partial class JarvisBotSession
                 return T("В этом чате уже ждут ответ","У цьому чаті вже чекають відповідь");
             offers.Remove(id);
             var a=new Assignment(access.User(id)!,offer.Draft.Message,target.Title,target.Id,CancellationTokenSource.CreateLinkedTokenSource(life.Token));
-            Keep(a);
+            Audit(id,"task","requested");Keep(a);
             _=Execute(a,target);
             return T("Поручение принято","Доручення прийнято");
         }
         var item=assignments.Find(x=>x.Key==parts[1]);
         if(item==null)return stale;
-        if(parts[0]=="view"){_=Detail(id,item);return T("Подробности в чате","Подробиці в чаті");}
+        if(parts[0]=="view"){Audit(id,"detail","requested");_=Detail(id,item);return T("Подробности в чате","Подробиці в чаті");}
         if(parts[0]!="stop"||item.Stop==null||item.Stop.IsCancellationRequested)return stale;
         item.Report=T("Остановил оператор · ","Зупинив оператор · ")+SingleLine(access.User(id)!.Name);
-        item.Stop.Cancel();
+        Audit(id,"task","stopped");item.Stop.Cancel();
         return T("Останавливаю. Отправленные сообщения остаются в чате.","Зупиняю. Надіслані повідомлення залишаться в чаті.");
     }
     async Task Execute(Assignment a,BotTarget target)
@@ -186,22 +188,23 @@ internal sealed partial class JarvisBotSession
                     "clarify"=>T("Уточняю","Уточнюю"),
                     "waiting" or "collecting"=>T("Собираю ответ","Збираю відповідь"),
                     _=>a.State};
-                if(stage=="sent"&&!notified&&MaySend(a.Owner.Id)){notified=true;_=Detail(a.Owner.Id,a);}
+                if(stage=="sent"&&!notified&&access.Subscribed(a.Owner.Id,BotAlerts.Progress)&&MaySend(a.Owner.Id)){notified=true;_=Detail(a.Owner.Id,a);}
             },cts.Token);
             cts.Token.ThrowIfCancellationRequested();
-            a.Report=report;a.State=T("Ответ получен","Відповідь отримано");
+            Audit(a.Owner.Id,"task","finished");a.Report=report;a.State=T("Ответ получен","Відповідь отримано");
         }
         catch(OperationCanceledException)
         {
-            a.State=T("Ожидание завершено","Очікування завершено");
+            Audit(a.Owner.Id,"task","stopped");a.State=T("Ожидание завершено","Очікування завершено");
             if(a.Report=="")a.Report=T("Остановлено или истёк час ожидания.","Зупинено або минула година очікування.");
         }
         catch(Exception e)
         {
-            a.State=T("Проверьте чат","Перевірте чат");
+            Audit(a.Owner.Id,"task","failed");a.State=T("Проверьте чат","Перевірте чат");
             a.Report=e is DraftError?e.Message:T("Переписка прервана. Проверьте Unigram перед повтором.","Листування перервано. Перевірте Unigram перед повторенням.");
         }
         finally{a.Stop=null;}
-        if(MaySend(a.Owner.Id))await Detail(a.Owner.Id,a);
+        if(MaySend(a.Owner.Id)&&access.Subscribed(a.Owner.Id,BotAlerts.Results))await Detail(a.Owner.Id,a);
+        SharedAssignment(a);
     }
 }

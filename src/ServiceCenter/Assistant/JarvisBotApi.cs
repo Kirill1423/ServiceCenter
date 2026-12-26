@@ -15,7 +15,7 @@ internal sealed class BotFailure(int status=0,int delay=0):Exception("Telegram B
     internal bool Fatal=>Status is 401 or 404 or 409;
 }
 
-internal sealed class JarvisBotApi
+internal sealed partial class JarvisBotApi
 {
     static readonly HttpClient transport=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false})
         {Timeout=TimeSpan.FromSeconds(35),MaxResponseContentBufferSize=4*1024*1024};

@@ -7,7 +7,7 @@ using ServiceCenter.Computers;
 namespace ServiceCenter.Computers
 {
     internal sealed record PhoneOrder(Guid Ticket,long Stamp,PhoneAction Action,string Arg="");
-    internal sealed record PhoneView(Guid Ticket,long Stamp,string Status,Guid Receipt,string Result);
+    internal sealed record PhoneView(Guid Ticket,long Stamp,string Status,Guid Receipt,string Result,bool? Locked=null,bool? DisplayLost=null);
 }
 
 namespace ServiceCenter
@@ -67,7 +67,7 @@ namespace ServiceCenter
             try{return LocalPhone(action);}
             catch(Exception){return T("Ошибка управления на ПК.","Помилка керування на ПК.");}
         }
-        PhoneView PhoneSnapshot()=>new(phoneTicket,Environment.TickCount64,TryPhone(PhoneAction.Status),phoneReceipt,phoneResult);
+        PhoneView PhoneSnapshot()=>new(phoneTicket,Environment.TickCount64,TryPhone(PhoneAction.Status),phoneReceipt,phoneResult,ServiceRunning?state.PhoneLocked:null,ServiceRunning&&state.OutputDevice!=""?outputDeviceLost:null);
         void ClearPhoneLink()
         {
             CancelPhoneWork();phoneTicket=Guid.NewGuid();phoneReceipt=Guid.Empty;phoneResult="";

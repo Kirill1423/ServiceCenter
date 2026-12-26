@@ -26,7 +26,7 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
     }
     internal void Forget(long id)
     {
-        targets.Remove(id);Invalidate(id);
+        alertMenus.Remove(id);materials.Remove(id);ForgetSending(id);targets.Remove(id);Invalidate(id);
         if(jobs.TryGetValue(id,out var task))task.Cancel();
         conversations.Remove(id);pending.Remove(id);
     }
@@ -97,6 +97,16 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
                 !msg.TryGetProperty("chat",out var dest)||Str(dest,"type")!="private"||Num(dest,"id")!=Num(sender,"id"))return;
             long actor=Num(sender,"id");
             var data=Str(q,"data");
+            if(data.StartsWith("alerts:",StringComparison.Ordinal))
+            {
+                await AlertClick(actor,data,Str(q,"id"),ct);return;
+            }
+            if(data.StartsWith("file:",StringComparison.Ordinal))
+            {await api.Acknowledge(Str(q,"id"),SendingClick(actor,data),ct);return;}
+            if(data.StartsWith("material:",StringComparison.Ordinal))
+            {
+                await MaterialClick(actor,data,Str(q,"id"),ct);return;
+            }
             if(data.StartsWith("send:")||data.StartsWith("discard:")||data.StartsWith("view:")||data.StartsWith("stop:"))
             {
                 await api.Acknowledge(Str(q,"id"),AssignmentClick(actor,data),ct);
@@ -110,44 +120,48 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
         }
         if(!u.TryGetProperty("message",out var m)||!m.TryGetProperty("chat",out var chat)||Str(chat,"type")!="private"||
             !m.TryGetProperty("from",out var from)||!from.TryGetProperty("is_bot",out var bot)||bot.ValueKind!=JsonValueKind.False||
-            Num(from,"id")<=0||Num(from,"id")!=Num(chat,"id")||m.TryGetProperty("forward_origin",out _)||
+            Num(from,"id")<=0||Num(from,"id")!=Num(chat,"id")||
             m.TryGetProperty("via_bot",out _)||m.TryGetProperty("sender_chat",out _))return;
         long id=Num(from,"id"),date=Num(m,"date"),now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if(date<started||date<now-120||date>now+60)return;
         string text=Str(m,"text").Trim();
         if(access.User(id) is not {} person)
         {
-            if(text!="/start"||declined.Contains(id)||pending.Count>=32||declined.Count>=256)return;
+            if(m.TryGetProperty("forward_origin",out _)||text!="/start"||declined.Contains(id)||pending.Count>=32||declined.Count>=256)return;
             if(pending.TryGetValue(id,out var existing)&&!Expired(existing))return;
             var request=new BotRequest(new(id,Name(from)),Guid.NewGuid().ToString("N"),DateTimeOffset.UtcNow);
             pending[id]=request;refresh(request.Person);
             await Tell(id,T("Доступ ограничен. Заявка отправлена. Сверьте ваш Telegram ID с администратором.","Доступ обмежено. Заявку надіслано. Звірте ваш Telegram ID з адміністратором.")+" ID "+id);
             foreach(var admin in access.People.Where(x=>x.Admin).ToArray())
             {
-                if(!Active||!pending.ContainsKey(id)||access.User(admin.Id)?.Admin!=true)continue;
+                if(!Active||!pending.ContainsKey(id)||!access.Subscribed(admin.Id,BotAlerts.Requests))continue;
                 await Tell(admin.Id,T("Запрос доступа на 10 минут","Запит доступу на 10 хвилин")+"\n"+request.Person.Name+"\nID "+id,
                     new{inline_keyboard=new[]{new[]{new{text=T("Разрешить","Дозволити"),callback_data="yes:"+request.Key},
                         new{text=T("Отклонить","Відхилити"),callback_data="no:"+request.Key}}}});
             }
             return;
         }
+        if(await MaterialMessage(person,m,text))return;
+        if(text=="/notifications"||text=="/alerts"){await AlertMenu(person);return;}
         if(text is "/start" or "/help")
         {
-            await Tell(id,Welcome(person));return;
+            Audit(id,"help","requested");await Tell(id,Welcome(person));return;
         }
         if(await PhoneText(person,text,now-date))return;
         if(text=="/status"||text==T("Состояние","Стан"))
         {
             await Tell(id,person.Has(BotRights.Status)?status():Denied());return;
         }
+        if(text.Length is >0 and <=3500&&await SendingText(person,text))return;
         if(text.Length is >0 and <=3500&&await AssignmentText(person,text))return;
-        if(!person.Has(BotRights.Chat)){await Tell(id,Denied());return;}
+        if(!person.Has(BotRights.Chat)){Audit(id,"chat","denied");await Tell(id,Denied());return;}
         if(text.Length==0||text.StartsWith('/')||text.Length>3500)
         {await Tell(id,T("Доступны текстовые запросы. Команды — /help.","Доступні текстові запити. Команди — /help."));return;}
         if(jobs.ContainsKey(id)||jobs.Count>=3){await Tell(id,T("Ещё готовлю ответ. Повторите позже.","Ще готую відповідь. Повторіть пізніше."));return;}
+        Audit(id,"chat","requested");
         _=Answer(id,text);
     }
-    string Welcome(BotPerson p)=>T("Доступ открыт","Доступ відкрито")+" · "+p.Name+"\n"+(Control==null?"":Controls(p)+"\n")+
+    string Welcome(BotPerson p)=>T("Доступ открыт","Доступ відкрито")+" · "+p.Name+"\n"+T("/notifications — уведомления\n","/notifications — сповіщення\n")+MaterialHelp(person:p)+(Control==null?"":Controls(p)+"\n")+
         T("Сэр, /status — состояние ПК, /tasks — поручения, /memory — общие заметки. Попробуйте «Попроси у Богдана список песен на завтра». Отправка только после выбора адресата.",
           "Сер, /status — стан ПК, /tasks — доручення, /memory — спільні нотатки. Спробуйте «Запитай у Богдана список пісень на завтра». Надсилання лише після вибору адресата.");
     string Denied()=>T("Недостаточно прав.","Недостатньо прав.");

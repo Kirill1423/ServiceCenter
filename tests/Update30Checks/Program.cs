@@ -55,7 +55,7 @@ static partial class JarvisChecks
                         Check(results.Count>0,"Online reference "+results.First().Url);
                     }
                 }
-                else {Parse();await ExportRecovery();await PhoneAccess();await Model();await Window(args.Contains("--live"));}
+                else {Parse();await ExportRecovery();await PhoneAccess();await PhoneSendingChecks();await Model();await Window(args.Contains("--live"));}
             }
             catch(Exception ex){failure=ex;}
             finally{PresentationLoader.CleanProfile();app.Shutdown();}
@@ -262,6 +262,29 @@ static partial class JarvisChecks
         await Send("Покажи на экране");Check(Last().Contains("проектор"),"Unavailable projector is not activated");
         var monitor=new DisplayInfo("JARVIS_TEST",-27500,-24000,1920,1080,false);
         var active=Get<AppState>(w,"state");
+        if(!live)
+        {
+            active.ServiceActive=true;
+            var original=File.ReadAllBytes(song);
+            try
+            {
+                var incomingMethod=typeof(MainWindow).GetMethod("PhoneIncoming",BindingFlags.Instance|BindingFlags.NonPublic)!;
+                Task<string> Receive(string action,string path)=>(Task<string>)incomingMethod.Invoke(w,[action,path,"",CancellationToken.None])!;
+                active.PhoneLocked=true;await Receive("queue",song);
+                Check(active.SongQueue.Count==1,"Blocked incoming song does not change queue");
+                active.PhoneLocked=false;
+                await Receive("queue",song);await Receive("queue",song);
+                Check(active.SongQueue.Count==2&&File.ReadAllBytes(active.SongQueue[1]).SequenceEqual(original),"Incoming presentation saved once");
+                active.SongQueue.RemoveAt(1);
+                var method=typeof(MainWindow).GetMethod("PhoneEditPreview",BindingFlags.Instance|BindingFlags.NonPublic)!;
+                var draft=await (Task<PhoneChange>)method.Invoke(w,["Замени «Второй» на «Исправленный»",CancellationToken.None])!;
+                Check(File.ReadAllBytes(song).SequenceEqual(original)&&draft.Preview.Contains("Исправленный"),"Phone edit is only a proposal");
+                await draft.Apply(default);
+                var backup=Directory.GetFiles(Path.Combine(store.DirectoryPath,"assistant-backups"),"*.pptx",SearchOption.AllDirectories).Single();
+                Check(File.ReadAllBytes(backup).SequenceEqual(original)&&MainWindow.DocumentText(song,default).Contains("Исправленный слайд"),"Confirmed phone edit and exact backup");
+            }
+            finally{active.ServiceActive=false;File.WriteAllBytes(song,original);}
+        }
         active.OutputDevice=monitor.Device;
         var output=Get<OutputController>(w,"output");
         var surface=new OutputWindow(output.PipeName,true){Left=-28000,Top=-24000,ShowInTaskbar=false,ShowActivated=false};

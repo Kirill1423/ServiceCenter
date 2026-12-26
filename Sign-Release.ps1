@@ -49,6 +49,7 @@ try{
         }
         $ru
         ''
+        "[Материалы, уведомления и права Джарвиса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/phone-materials.md)"
         "[Управление с телефона](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/54-update-0326.md)"
         "[Хор, шрифты и видео](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/53-update-0325.md)"
         "[Обзор слайдов и анимации](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/52-update-0324.md)"
@@ -69,6 +70,7 @@ try{
         }
         $uk
         ''
+        "[Матеріали, сповіщення й права Джарвіса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/phone-materials.md)"
         "[Керування з телефона](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/54-update-0326.md)"
         "[Хор, шрифти й відео](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/53-update-0325.md)"
         "[Огляд слайдів та анімації](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/52-update-0324.md)"

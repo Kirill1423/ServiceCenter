@@ -20,6 +20,23 @@ public sealed partial class MainWindow
             catch(Exception e){redraw(BotError(e));}
         }
         string Role(bool admin)=>admin?T("Администратор","Адміністратор"):T("Оператор","Оператор");
+        var shared=new StackPanel();
+        shared.Children.Add(Text(T("Выберите события для всех операторов. Личные подписки доступны в чате по /notifications. Все сообщения без звука.",
+            "Виберіть події для всіх операторів. Особисті підписки доступні в чаті за /notifications. Усі повідомлення без звуку."),true));
+        var choices=new Dictionary<BotAlerts,CheckBox>();
+        foreach(var (kind,ru,ua) in BotAlertRules.Categories)
+        {
+            if((kind&BotAlerts.Shared)==0)continue;
+            var option=new CheckBox{Content=T(ru,ua),IsChecked=config.SharedAlerts.HasFlag(kind),Margin=new Thickness(4)};
+            choices.Add(kind,option);shared.Children.Add(option);
+        }
+        var apply=Button(T("Сохранить уведомления","Зберегти сповіщення"),()=>Save(()=>{
+            BotAlerts enabled=0;
+            foreach(var (kind,option) in choices)if(option.IsChecked==true)enabled|=kind;
+            return config.SaveAlerts(BotFile,0,enabled);
+        }));
+        apply.Tag="SaveSharedAlerts";shared.Children.Add(apply);
+        panel.Children.Add(new Expander{Header=T("Общие уведомления","Спільні сповіщення"),Content=shared});
         if(session!=null)
         {
             if(config.People.Length==0)
@@ -69,12 +86,25 @@ public sealed partial class MainWindow
             var grants=new Dictionary<BotRights,CheckBox>();
             void Grant(BotRights key,string name)
             {
-                var check=new CheckBox{Content=name,IsChecked=person.Rights.HasFlag(key),Margin=new Thickness(4,4,14,4)};
+                var check=new CheckBox{Content=name,Tag="Grant:"+key,IsChecked=person.Effective.HasFlag(key),Margin=new Thickness(4,4,14,4)};
                 grants[key]=check;options.Children.Add(check);
             }
             Grant(BotRights.Chat,T("Диалог","Діалог"));Grant(BotRights.Status,T("Состояние ПК","Стан ПК"));
             Grant(BotRights.Send,T("Переписка и общие поручения","Листування та спільні доручення"));
+            Grant(BotRights.Projector,T("Показ слайдов","Показ слайдів"));
+            Grant(BotRights.Queue,T("Просмотр очереди","Перегляд черги"));
+            Grant(BotRights.Verse,T("Вывод стихов","Показ віршів"));
+            Grant(BotRights.Shot,T("Снимки слайдов","Знімки слайдів"));
+            Grant(BotRights.Search,T("Поиск стихов и песен","Пошук віршів і пісень"));
+            Grant(BotRights.Media,T("Музыка","Музика"));
+            Grant(BotRights.Video,T("Видео","Відео"));
+            Grant(BotRights.Voice,T("Голосовые сообщения","Голосові повідомлення"));
+            Grant(BotRights.Import,T("Приём файлов на ПК","Приймання файлів на ПК"));
+            Grant(BotRights.Files,T("Отправка файлов","Надсилання файлів"));
+            Grant(BotRights.Edit,T("Правка слайдов","Редагування слайдів"));
             body.Children.Add(options);
+            body.Children.Add(Text(T("Для поручений и голосовых нужен диалог. Для вывода стиха и видео нужен показ слайдов. Для импорта нужны права на показ или музыку. Администратору доступны все функции.",
+                "Для доручень і голосових потрібен діалог. Для показу вірша та відео потрібен показ слайдів. Для імпорту потрібні права на показ або музику. Адміністратору доступні всі функції."),true));
             var actions=new WrapPanel();
             void Change(BotPerson? next)
             {
@@ -89,7 +119,7 @@ public sealed partial class MainWindow
                 });
             }
             actions.Children.Add(Button(T("Сохранить права","Зберегти права"),()=>{
-                var rights=person.Rights;
+                var rights=person.Effective;
                 foreach(var (flag,check) in grants)rights=check.IsChecked==true?rights|flag:rights&~flag;
                 Change(person with{Admin=admin.IsChecked==true,Rights=rights});
             }));
@@ -97,14 +127,6 @@ public sealed partial class MainWindow
             body.Children.Add(actions);
             panel.Children.Add(new Expander{Header=Role(person.Admin)+" · "+person.Name,Content=body});
         }
-        string ActionName(string action)=>action switch
-        {
-            "admin"=>Role(true),"approve"=>Role(false),"deny"=>T("Отказ","Відмова"),
-            "remove"=>T("Доступ отозван","Доступ відкликано"),_=>T("Изменены права","Змінено права")
-        };
-        string Who(long id)=>id==0?T("Этот ПК","Цей ПК"):(config.User(id)?.Name??"")+" #"+id;
-        if(config.Log.Length>0)panel.Children.Add(new Expander{Header=T("Журнал доступа · 30 дней","Журнал доступу · 30 днів"),
-            Content=new ScrollViewer{MaxHeight=200,Content=Text(string.Join("\n",config.Recent().Reverse().Select(e=>
-                $"{e.At.LocalDateTime:dd.MM HH:mm}  {Who(e.Actor)}  ·  {ActionName(e.Action)} → {Who(e.Target)}")),true)}});
+        BotHistory(panel,config);
     }
 }

@@ -19,9 +19,16 @@ static partial class JarvisChecks
         internal Channel<object[]> Updates=Channel.CreateUnbounded<object[]>();
         internal List<JsonElement> Sent=[];
         internal bool Conflict,FailNext,PhotoSent;
+        internal byte[] Sample=[];
+        internal int Downloaded;
         internal long LastOffset=-5;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r,CancellationToken ct)
         {
+            if(r.RequestUri!.Segments[^1]=="file_1.pptx")
+            {
+                Downloaded++;
+                return new(HttpStatusCode.OK){Content=new ByteArrayContent(Sample)};
+            }
             if(r.RequestUri!.Segments[^1]=="sendPhoto")
             {
                 var parts=((MultipartFormDataContent)r.Content!).ToDictionary(x=>x.Headers.ContentDisposition!.Name!.Trim('"'));
@@ -35,6 +42,7 @@ static partial class JarvisChecks
             object result;
             switch(r.RequestUri!.Segments[^1])
             {
+                case "getFile":result=new{file_path="documents/file_1.pptx"};break;
                 case "getMe":result=new{id=123456789L,username="Jarvis_TestBot",is_bot=true};break;
                 case "getWebhookInfo":result=new{url=Conflict?"https://example.org":""};break;
                 case "getUpdates":
@@ -106,9 +114,14 @@ static partial class JarvisChecks
         Check(mock.Sent.Count==sent+1&&mock.Sent.Last().GetProperty("text").GetString()=="ready"&&prompts.Count==3,
             "Reconnect resumes cursor, skips stale commands and old approvals");
         restored.Stop();try{await reconnect;}catch(OperationCanceledException){}
+        int applied=0,processed=0;
+        long version=1;
         var routed=new List<(PhoneTarget,PhoneAction)>();
         var test=new JarvisBotSession(api,config,file,false,()=>true,_=>{},_=>{},(_,_)=>Task.FromResult(""),()=>"ready",()=>"")
-        {Control=(target,action,arg,_)=>{routed.Add((target,action));return Task.FromResult("ok");}};
+        {CanChange=()=>true,LockVersion=()=>version,
+            Incoming=(a,path,t,c)=>{processed++;return Task.FromResult("received");},
+            EditPreview=(text,ct)=>Task.FromResult(new PhoneChange("preview",_=>{applied++;return Task.FromResult("saved");})),
+            Control=(target,action,arg,_)=>{routed.Add((target,action));return Task.FromResult("ok");}};
         var loop=test.Run();Push(Msg(61,admin,"/next"));await Wait(()=>mock.LastOffset==62);
         Push(Msg(62,admin,"/pc both"),Msg(63,admin,"/next"),Msg(64,other,"/status"),Msg(65,other,"/unlock"),
             Msg(66,other,"/show"),Msg(67,admin,"/hide",age:20),Msg(68,admin,"/pc 2"),Msg(69,admin,"/unlock"));
@@ -119,11 +132,88 @@ static partial class JarvisChecks
         Check(routed.SequenceEqual([(PhoneTarget.Both,PhoneAction.Next),(PhoneTarget.Primary,PhoneAction.Status),
             (PhoneTarget.Secondary,PhoneAction.Unlock),(PhoneTarget.Primary,PhoneAction.Queue),
             (PhoneTarget.Secondary,PhoneAction.Video),(PhoneTarget.Secondary,PhoneAction.Verse),(PhoneTarget.Secondary,PhoneAction.Open)]),"Private targets, admin unlock, projector permission and expiry");
+        string Option(int row)=>mock.Sent.Last().GetProperty("reply_markup").GetProperty("inline_keyboard")[row][0].GetProperty("callback_data").GetString()!;
+        Push(new{update_id=76,message=new{from=new{id=admin,is_bot=false},chat=new{id=admin,type="private"},
+            date=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),forward_origin=new{},text="/next"}});
+        await Wait(()=>mock.LastOffset==77);
+        var note=Option(1);
+        Check(routed.Count==7&&processed==0,"Forwarded commands treated as material");
+        Push(Press(77,other,note),Press(78,admin,note),Press(79,admin,note));
+        await Wait(()=>mock.LastOffset==80);
+        Check(processed==1,"Only the owner can process a forwarded message once");
+        Push(Msg(80,admin,"/edit исправь"));
+        await Wait(()=>mock.LastOffset==81);
+        string change=Option(0);version++;
+        Push(Press(81,admin,change));await Wait(()=>mock.LastOffset==82);
+        Check(applied==0,"Guard invalidates slide confirmation");
+        Push(Msg(82,admin,"/edit исправь"));await Wait(()=>mock.LastOffset==83);
+        change=Option(0);Push(Press(83,admin,change),Press(84,admin,change));await Wait(()=>mock.LastOffset==85);
+        Check(applied==1,"Explicit single-use slide edit");
+        Check(!JarvisBotSession.SafePhoneFile("../../test.pptx").Contains('/'),"No remote directory names");
+        mock.Sample=[1,2,3];
+        Push(new{update_id=85,message=new{from=new{id=admin,is_bot=false},chat=new{id=admin,type="private"},
+            date=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),document=new{file_name="../test.pptx",file_size=3,file_id="File1"}}});
+        await Wait(()=>mock.LastOffset==86);
+        Check(mock.Downloaded==0,"No download until action selected");
+        var save=Option(1);
+        Push(Press(86,other,save),Press(87,admin,save),Press(88,admin,save));
+        await Wait(()=>mock.LastOffset==89&&processed==2);
+        Check(mock.Downloaded==1,"One scoped material download");
+        Push(Msg(89,other,"/notifications"));await Wait(()=>mock.LastOffset==90);
+        var toggle=Option(0);
+        Check(toggle.EndsWith(":"+((int)BotAlerts.Link)),"Only relevant notification switches");
+        Push(Press(90,admin,toggle),Press(91,other,toggle),Press(92,other,toggle));await Wait(()=>mock.LastOffset==93);
+        var loaded=JarvisBotAccess.Load(file);
+        Check(!loaded.Subscribed(other,BotAlerts.Link)&&loaded.Subscribed(admin,BotAlerts.Link),"Private, persistent single-use toggle");
+        int start=mock.Sent.Count;
+        test.Observe(true,false,false,false,false);
+        test.Observe(false,false,false,null,null);
+        test.Observe(true,false,false,false,false);
+        Check(mock.Sent.Count==start,"No startup or transient link alert");
+        for(int i=0;i<4;i++)test.Observe(false,false,false,null,null);
+        await Wait(()=>mock.Sent.Count>start);
+        Check(mock.Sent.Count==start+1&&mock.Sent.Last().GetProperty("chat_id").GetInt64()==admin&&
+            mock.Sent.Last().GetProperty("disable_notification").GetBoolean(),"One silent alert for subscribed operator");
+        config.SaveAlerts(file,0,BotAlerts.Shared&~BotAlerts.Display);
+        for(int i=0;i<3;i++)test.Observe(false,false,true,null,null);
+        Check(mock.Sent.Count==start+1&&!JarvisBotAccess.Load(file).Subscribed(admin,BotAlerts.Display),"PC policy overrides individual choice");
+        config.SaveAlerts(file,admin,config.Preferences(admin)|BotAlerts.Assignments);
+        using var desktopLife=new CancellationTokenSource();
+        test.TrackDesktop("hidden name",45,"hidden request",desktopLife)!("done","hidden reply");
+        await Wait(()=>mock.Sent.Count==start+2);
+        Check(!mock.Sent.Last().ToString().Contains("hidden"),"Shared notification omits private assignment contents");
+        var legacy=new BotPerson(other,"Legacy",Rights:(BotRights)63);
+        Check(legacy.Effective==BotRights.Operator&&!legacy.Has(BotRights.Delete),"Existing operator permissions preserved");
+        var limited=config.User(other)! with{Rights=BotRights.Custom|BotRights.Media|BotRights.Projector};
+        config.Change(file,0,other,limited,"rights");test.Forget(other);
+        int before=routed.Count;
+        Push(Msg(93,other,"/show"),Msg(94,other,"/shot"),Msg(95,other,"/music pause"),Msg(96,other,"/video play"),
+            Msg(97,other,"/verse private_marker"),Msg(98,other,"/edit private_marker"),Msg(99,other,"/send private_marker"));
+        await Wait(()=>mock.LastOffset==100);
+        Check(routed.Skip(before).SequenceEqual([(PhoneTarget.Primary,PhoneAction.Show),(PhoneTarget.Primary,PhoneAction.Music)]),
+            "Independent presentation, snapshot, music, video and verse permissions");
+        var history=JarvisBotAccess.Load(file);
+        Check(history.User(other)==limited&&history.Log.Any(e=>e.Actor==other&&e.Action=="Shot"&&e.Result=="denied")&&
+            history.Log.Any(e=>e.Device==PhoneTarget.Both&&e.Action=="Next")&&
+            !JsonSerializer.Serialize(history.Log).Contains("private_marker"),"Protected audit retains actor and target but no content");
         test.Stop();try{await loop;}catch(OperationCanceledException){}
         Check(config.Connect(111,"AnotherBot",TestKey).People.Length==0,"No implicit transfer of operators");
     }
     static async Task PhoneWindow(MainWindow w,bool live)
     {
+        if(Environment.GetEnvironmentVariable("SC_TEST_VOICE") is {Length:>0} fixture)
+        {
+            var settings=Get<AppState>(w,"state");
+            string old=settings.ComponentParent;
+            try
+            {
+                settings.ComponentParent=fixture;
+                var probe=typeof(MainWindow).GetMethod("PhoneVoice",BindingFlags.Instance|BindingFlags.NonPublic)!;
+                string transcript=await (Task<string>)probe.Invoke(w,[Path.Combine(fixture,"probe.ogg"),CancellationToken.None])!;
+                Check(transcript.Contains("пес",StringComparison.OrdinalIgnoreCase),"Local voice recognition · "+transcript);
+            }
+            finally{settings.ComponentParent=old;}
+        }
         var mock=new PhoneApi();using var http=new HttpClient(mock);
         w.BotConnection=token=>new(token,http);
         void Call(string method,params object[] args)=>typeof(MainWindow).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(w,args);

@@ -189,6 +189,14 @@ static partial class JarvisChecks
         Check(DelegationReply.Assess(today,combined,false).Titles.SequenceEqual(new[]{"Наша песня","Друга пісня"})&&part>=8,"Wait for promised and split song list");
         var hits=await MainWindow.SearchReferences("A&B",false,ct,client);
         Check(hits.Single().Snippet=="A & B"&&hits[0].Url=="https://ru.wikipedia.org/?curid=1","Web snippets plain text and fixed origin");
+        Guid pc=Guid.NewGuid(),peer=Guid.NewGuid(),q1=Guid.NewGuid(),q2=Guid.NewGuid();
+        var timeline=new JournalPage(1,[new(q1,"left",true,true,pc),new(q2,"right",true,true,peer),
+            new(Guid.NewGuid(),"other reply",false,true,peer,q2),new(Guid.NewGuid(),"wrong",false,true,pc,q2),
+            new(Guid.NewGuid(),"reply",false,true,pc,q1),new(Guid.NewGuid(),"old instruction",true,true),
+            new(Guid.NewGuid(),"legacy",false,true)],[]);
+        Check(JarvisContext.Pairs(timeline,pc).Single()==("left","reply")&&JarvisContext.Pairs(timeline,peer).Single()==("right","other reply")&&
+            !JarvisContext.Pairs(timeline,Guid.NewGuid()).Any(),"No pairing across computers, legacy lines or reset");
+        Check(JarvisContext.Notes(["Богдан — регент",new string('x',28)],"Кто такой Богдан?",30)=="Богдан — регент","Relevant note before recent unrelated entries");
         var journal=new JarvisJournal(root);
         var id=Guid.NewGuid();
         journal.Change(new("note",id,"Пётр — бас"));
@@ -380,6 +388,29 @@ static partial class JarvisChecks
         await Wait(()=>surface.IsShowingFrame);
         Check(Report().Contains("Готово · 2 / 2")&&output.LiveSlide==1,"Explicit sequence posts the requested new slide");
         await Send("Верни фон");await Wait(()=>!surface.IsShowingFrame);
+        if(!live)
+        {
+            await Send("Перейди на второй слайд и покажи на экране");
+            await Wait(()=>output.Live&&output.LiveSlide==2&&surface.IsShowingFrame);
+            var revision=output.FrameRevision;
+            void Caption(string text,string status,long number)
+            {
+                var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+                typeof(MainWindow).GetField("computerCaption",flags)!.SetValue(w,new ServiceCenter.Speech.SubtitleSnapshot(text,status,number,DateTimeOffset.UtcNow));
+                typeof(MainWindow).GetMethod("RefreshSpeech",flags)!.Invoke(w,null);
+            }
+            Caption("От Иоанна третья глава","connected",601);
+            Caption("шестнадцатый стих","connected",602);
+            await Wait(()=>Get<VerseHint?>(w,"currentHint")?.Verse.Number==16,4000);
+            Check(!active.BiblePreviewActive&&output.FrameRevision==revision,"Live captions suggest a verse without changing presentation");
+            Click(Get<Button>(w,"speechHint"));await Task.Delay(150);
+            Check(active.BiblePreviewActive&&output.FrameRevision==revision&&output.LiveSlide==2&&surface.IsShowingFrame,
+                "Hint stages scripture without replacing the live song");
+            Caption("","paused",602);
+            Check(Get<VerseHint?>(w,"currentHint")==null,"Pause clears context even on unchanged revision");
+            typeof(MainWindow).GetField("computerCaption",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(w,null);
+            await Send("Верни фон");await Wait(()=>!surface.IsShowingFrame);
+        }
         await Send("Выведи на экран Ин 3:16");
         Check(output.Live,"Explicit Bible output acknowledged · "+Last());
         await Wait(()=>surface.IsShowingFrame);
@@ -487,6 +518,12 @@ static partial class JarvisChecks
         Check(notes.Length==(live?1:2)&&notes.Any(n=>n.Text.Contains("Иван"))&&(live||notes.Any(n=>n.Text=="хор в 12")),"Exact PC and phone notes after restart");
         Check(Get<StackPanel>(next,"chatLog").Children.Count>10&&sent.Count==totalSent,"Restore history and memory without replay");
         Check(Get<JarvisBotSession?>(next,"phoneBot")==null&&Get<Button>(next,"phonePin").Parent is DockPanel{Parent:Grid},"Pinned bot retained, session stays off on restart");
+        typeof(MainWindow).GetMethod("NewLocalConversation",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(next,null);
+        Check(Get<List<Turn>>(next,"dialogTurns").Count==0&&Get<JournalPage>(next,"jarvisPage").Notes.SequenceEqual(notes),"Desktop reset preserves notes");
         next.Close();
+        var clean=Start();clean.Show();await Task.Delay(250);
+        Check(Get<List<Turn>>(clean,"dialogTurns").Count==0&&Get<JournalPage>(clean,"jarvisPage").Messages.Length>0&&sent.Count==totalSent,
+            "Reset survives restart without wiping shared timeline or replaying commands");
+        clean.Close();
     }
 }

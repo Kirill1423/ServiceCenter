@@ -49,19 +49,28 @@ public sealed partial class MainWindow
         contactChoice=null;songChoice=null;ForgetProposal();SetAttachment(null);journalWarning=false;
         jarvisPage=page;
         foreach(var line in page.Messages.TakeLast(60))RenderSaved(line);
-        foreach(int i in Enumerable.Range(0,page.Messages.Length).Where(i=>DialoguePair(page,i)).TakeLast(3))
-            AppendDialogue(page,i);
+        pendingQuestion=Guid.Empty;
+        foreach(var pair in JarvisContext.Pairs(page,state.JarvisThread).TakeLast(12))
+        {
+            dialogTurns.Add(new("user",pair.Question));
+            dialogTurns.Add(new("assistant",pair.Reply));
+        }
         RefreshAssistant();
     }
-    // A proposal, interrupted prompt or notification must never become a model instruction on restart.
-    static bool DialoguePair(JournalPage page,int i)=>i>0&&
-        page.Messages[i-1] is {Mine:true,Dialogue:true,Text.Length:<=1000}&&
-        page.Messages[i] is {Mine:false,Dialogue:true,Text.Length:<=1000};
-    void AppendDialogue(JournalPage page,int i)
+    Guid pendingQuestion;
+    void NewLocalConversation()
     {
-        dialogTurns.Add(new("user",page.Messages[i-1].Text));
-        dialogTurns.Add(new("assistant",page.Messages[i].Text));
-        while(dialogTurns.Count>8)dialogTurns.RemoveRange(0,2);
+        if(assistantWork!=null||!pendingJournal.IsCompleted)
+        {
+            status.Text=T("Дождитесь завершения запроса.","Дочекайтеся завершення запиту.");return;
+        }
+        var old=state.JarvisThread;
+        state.JarvisThread=Guid.NewGuid();
+        if(!TryPersist()){state.JarvisThread=old;return;}
+        pendingQuestion=Guid.Empty;dialogTurns.Clear();songChoice=null;contactChoice=null;
+        ForgetProposal();SetAttachment(null);assistantInput.Clear();
+        Bubble(T("Новый разговор на этом ПК. История и общие заметки сохранены.",
+            "Нова розмова на цьому ПК. Історію та спільні нотатки збережено."),save:false);
     }
     void RenderSaved(JournalLine line)
     {
@@ -80,7 +89,7 @@ public sealed partial class MainWindow
             var entry=page.Messages[i];
             if(renderedLines.Contains(entry.Id))continue;
             RenderSaved(entry);
-            if(DialoguePair(page,i))AppendDialogue(page,i);
+
             if(!assistantOpen)assistantUnread=true;
         }
         jarvisPage=page;
@@ -90,7 +99,11 @@ public sealed partial class MainWindow
     void RememberLine(string body,bool mine,bool dialogue)
     {
         var id=Guid.NewGuid();renderedLines.Add(id);
-        SubmitChange(new("append",id,body[..Math.Min(body.Length,8192)],mine,Dialogue:dialogue));
+        Guid reply=dialogue&&!mine?pendingQuestion:Guid.Empty;
+        if(mine)pendingQuestion=dialogue?id:Guid.Empty;
+        else if(dialogue)pendingQuestion=Guid.Empty;
+        SubmitChange(new("append",id,body[..Math.Min(body.Length,8192)],mine,Dialogue:dialogue,
+            Thread:state.JarvisThread,ReplyTo:reply));
     }
     void SubmitChange(JournalChange change,Action? done=null)
     {
@@ -123,6 +136,7 @@ public sealed partial class MainWindow
         var menu=new ContextMenu();
         void Item(string title,Action action){var entry=new MenuItem{Header=title};entry.Click+=(_,_)=>action();menu.Items.Add(entry);}
         Item(T("Память Джарвиса","Пам’ять Джарвіса"),MemoryDialog);
+        Item(T("Начать новый разговор","Почати нову розмову"),NewLocalConversation);
         foreach(var task in conversations.Values.ToArray())
             Item(T("Перестать ждать · ","Припинити очікування · ")+task.Name,()=>CancelChat(task.Chat));
         Item(T("Очистить историю","Очистити історію"),ClearAssistant);

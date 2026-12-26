@@ -106,6 +106,7 @@ public sealed class AppState
     public bool CheckUpdatesAtStartup {get;set;}=true;
     public string SpeechAddress {get;set;}="127.0.0.1";
     public bool VerseSuggestions {get;set;}=true;
+    public Guid JarvisThread {get;set;}=Guid.NewGuid();
     public string AssistantModel {get;set;}=Assistant.LocalModel.Default;
     public string AssistantAddress {get;set;}="127.0.0.1";
     public int AssistantPort {get;set;}=47633;

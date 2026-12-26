@@ -200,29 +200,4 @@ public sealed partial class MainWindow
         LoadBibleNavigation();SaveBibleSelection();StageBible(MakeBibleRows([hint.Verse]),false);
         if(bibleVerses.SelectedItem!=null)bibleVerses.ScrollIntoView(bibleVerses.SelectedItem);
     }
-    Button CreateHintButton()
-    {
-        speechHint=Button("",()=>{if(currentHint!=null)PreviewHint(currentHint);});
-        speechHint.Tag="VerseHint";speechHint.Visibility=Visibility.Collapsed;speechHint.Foreground=accent;
-        return speechHint;
-    }
-    async void SuggestVerse(string text)
-    {
-        verseWork?.Cancel();verseWork=null;
-        if(speechHint==null)return;
-        if(!state.VerseSuggestions||state.BiblePrimary is not string id||string.IsNullOrWhiteSpace(text))
-        {currentHint=null;speechHint.Visibility=Visibility.Collapsed;return;}
-        using var work=verseWork=CancellationTokenSource.CreateLinkedTokenSource(assistantLife.Token);
-        try
-        {
-            await Task.Delay(110,work.Token);
-            var hint=await Task.Run(()=>VerseHints.Find(bible,id,text,work.Token),work.Token);
-            if(work.IsCancellationRequested||id!=state.BiblePrimary)return;
-            currentHint=hint;speechHint.Visibility=hint==null?Visibility.Collapsed:Visibility.Visible;
-            if(hint!=null){speechHint.Content=hint.Reference+T(" · Предпросмотр"," · Передперегляд");speechHint.ToolTip=Text(hint.Verse.Text);((TextBlock)speechHint.ToolTip).MaxWidth=360;}
-        }
-        catch(OperationCanceledException){}
-        catch(Exception){if(!work.IsCancellationRequested)speechHint.Visibility=Visibility.Collapsed;}
-        finally{if(verseWork==work)verseWork=null;}
-    }
 }

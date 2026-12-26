@@ -36,8 +36,16 @@ public sealed partial class MainWindow
         }
         var snapshot=computerCaption??speechReceiver?.Buffer.Snapshot()??new SubtitleSnapshot("","stopped",0,default);
         if(speechStatus!=null)speechStatus.Text=snapshot.State switch{"waiting"=>T("Ожидание второго компьютера · только оператору","Очікування другого комп’ютера · лише оператору"),"connected"=>T("Подключено · только оператору","Підключено · лише оператору"),"paused"=>T("Распознавание приостановлено","Розпізнавання призупинено"),_=>T("Распознавание остановлено. Только оператору.","Розпізнавання зупинено. Лише оператору.")};
-        if(speechText==null||speechRevision==snapshot.Revision)return;speechRevision=snapshot.Revision;speechText.Inlines.Clear();
-        SuggestVerse(snapshot.State=="connected"?snapshot.Text:"");
+        if(suggestion!=null&&Environment.TickCount64-hintAt>=30000)ResetHints();
+        string? translation=state.VerseSuggestions?state.BiblePrimary:null;
+        bool changed=translation!=hintTranslation||snapshot.State!=hintState;
+        if(changed)ResetHints();
+        if(speechText==null||!changed&&speechRevision==snapshot.Revision&&hintText==snapshot.Text)return;
+        bool update=changed||hintText!=snapshot.Text||processedSpeechRevision!=snapshot.Revision;
+        processedSpeechRevision=snapshot.Revision;
+        hintText=snapshot.Text;hintState=snapshot.State;hintTranslation=translation;
+        speechRevision=snapshot.Revision;speechText.Inlines.Clear();
+        if(update)SuggestVerse(snapshot.State=="connected"?snapshot.Text:"");
         int offset=0;foreach(Match number in Regex.Matches(snapshot.Text,@"\p{Nd}+(?:[.,:–-]\p{Nd}+)*")){if(number.Index>offset)speechText.Inlines.Add(new Run(snapshot.Text[offset..number.Index]));speechText.Inlines.Add(new Run(number.Value){FontWeight=FontWeights.Bold});offset=number.Index+number.Length;}if(offset<snapshot.Text.Length)speechText.Inlines.Add(new Run(snapshot.Text[offset..]));
     }
     async Task StopSpeech()

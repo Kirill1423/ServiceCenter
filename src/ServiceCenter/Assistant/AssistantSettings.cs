@@ -23,8 +23,8 @@ public sealed partial class MainWindow
             Content=T("Подсказывать стихи по субтитрам","Підказувати вірші за субтитрами")};
         hints.Click+=(_,_)=>{state.VerseSuggestions=hints.IsChecked==true;Persist();speechRevision=-1;RefreshSpeech();};
         form.Children.Add(hints);
-        form.Children.Add(Text(T("Поиск идёт по выбранному переводу. Субтитры остаются на компьютере оператора. Подсказка открывает предпросмотр.",
-            "Пошук іде за обраним перекладом. Субтитри залишаються на комп’ютері оператора. Підказка відкриває попередній перегляд."),true));
+        form.Children.Add(Text(T("Поиск ссылок и цитат идёт локально по выбранному переводу. Нажмите на подсказку для предпросмотра. Кнопка со счётчиком переключает варианты. Для показа нажмите «На экран».",
+            "Пошук посилань і цитат відбувається локально за обраним перекладом. Натисніть підказку для перегляду. Кнопка з лічильником перемикає варіанти. Для показу натисніть «На екран»."),true));
         void Heading(string title)=>form.Children.Add(new TextBlock{Text=title,Style=(Style)FindResource("SectionHeading"),Margin=new Thickness(3,16,3,6)});
         Heading(T("Джарвис · Telegram-бот","Джарвіс · Telegram-бот"));
         BotSettings(form);

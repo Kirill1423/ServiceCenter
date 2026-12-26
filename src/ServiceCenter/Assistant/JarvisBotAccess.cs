@@ -35,6 +35,17 @@ internal sealed class JarvisBotAccess
     public BotPerson[] People {get;private set;}=[];
     public BotEvent[] Log {get;private set;}=[];
     public Dictionary<long,BotAlerts> Alerts {get;set;}=[];
+    public Dictionary<long,string[]> Personal {get;set;}=[];
+    internal string[] PersonalFor(long id)=>Personal.GetValueOrDefault(id)??[];
+    internal bool SavePersonal(string path,long id,string[] notes)
+    {
+        if(User(id)?.Has(BotRights.Chat)!=true||notes.Length>12||notes.Any(n=>string.IsNullOrWhiteSpace(n)||n.Length>200))return false;
+        var before=Personal;
+        Personal=new(before);
+        if(notes.Length==0)Personal.Remove(id);else Personal[id]=notes;
+        try{Save(path);return true;}
+        catch{Personal=before;return false;}
+    }
     public BotAlerts SharedAlerts {get;set;}=BotAlerts.Shared;
     internal BotAlerts Preferences(long id)=>Alerts.GetValueOrDefault(id,BotAlerts.Default);
     internal bool Subscribed(long id,BotAlerts kind)=>User(id) is {} person&&
@@ -46,7 +57,7 @@ internal sealed class JarvisBotAccess
         var copy=new Dictionary<long,BotAlerts>(Alerts);
         if(id!=0)copy[id]=value&BotAlerts.All;
         var next=new JarvisBotAccess(BotId,Username,Token,People,Recent().Append(new BotEvent(DateTimeOffset.UtcNow,id,"alerts",0,"saved")).ToArray())
-            {Alerts=copy,SharedAlerts=id==0?value&BotAlerts.Shared:SharedAlerts};
+            {Personal=new(Personal),Alerts=copy,SharedAlerts=id==0?value&BotAlerts.Shared:SharedAlerts};
         next.Save(path);
         Log=next.Log;Alerts=copy;SharedAlerts=next.SharedAlerts;return true;
     }
@@ -61,7 +72,7 @@ internal sealed class JarvisBotAccess
     }
     internal BotPerson? User(long id)=>People.FirstOrDefault(x=>x.Id==id);
     internal JarvisBotAccess Connect(long id,string name,string token)=>
-        id==BotId?new(id,name,token,People,Log){Alerts=new(Alerts),SharedAlerts=SharedAlerts}:new(id,name,token);
+        id==BotId?new(id,name,token,People,Log){Personal=new(Personal),Alerts=new(Alerts),SharedAlerts=SharedAlerts}:new(id,name,token);
     internal bool Change(string path,long actor,long id,BotPerson? value,string action)
     {
         if(id<=0||value!=null&&value.Id!=id||actor!=0&&User(actor)?.Admin!=true)return false;
@@ -69,10 +80,10 @@ internal sealed class JarvisBotAccess
         if(value!=null)people.Add(value);
         if(people.Count>100||(People.Length>0||people.Count>0)&&!people.Any(x=>x.Admin))return false;
         var log=Recent().Append(new BotEvent(DateTimeOffset.UtcNow,actor,action,id)).ToArray();
-        var next=new JarvisBotAccess(BotId,Username,Token,people.ToArray(),log){Alerts=new(Alerts),SharedAlerts=SharedAlerts};
-        if(value==null)next.Alerts.Remove(id);
+        var next=new JarvisBotAccess(BotId,Username,Token,people.ToArray(),log){Personal=new(Personal),Alerts=new(Alerts),SharedAlerts=SharedAlerts};
+        if(value==null){next.Alerts.Remove(id);next.Personal.Remove(id);}
         next.Save(path);
-        People=next.People;Log=log;Alerts=next.Alerts;return true;
+        People=next.People;Log=log;Alerts=next.Alerts;Personal=next.Personal;return true;
     }
     internal void Record(string path,BotEvent entry)
     {

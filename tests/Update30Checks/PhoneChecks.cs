@@ -197,6 +197,27 @@ static partial class JarvisChecks
             history.Log.Any(e=>e.Device==PhoneTarget.Both&&e.Action=="Next")&&
             !JsonSerializer.Serialize(history.Log).Contains("private_marker"),"Protected audit retains actor and target but no content");
         test.Stop();try{await loop;}catch(OperationCanceledException){}
+        config.Change(file,0,other,new BotPerson(other,"Second"),"rights");
+        prompts.Clear();
+        var memoryBot=New();var runMemory=memoryBot.Run();
+        Push(Msg(100,admin,"offline"));await Wait(()=>mock.LastOffset==101);
+        Push(Msg(101,admin,"/personal private_alf"),Msg(102,other,"/personal private_bet"));
+        await Wait(()=>mock.LastOffset==103);
+        string remove=Option(0);
+        var persisted=JarvisBotAccess.Load(file);
+        Check(persisted.PersonalFor(admin).Single()=="private_alf"&&persisted.PersonalFor(other).Single()=="private_bet"&&
+            !JsonSerializer.Serialize(persisted.Log).Contains("private_")&&!Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains("private_"),"Protected personal memory outside activity log");
+        Push(Press(103,admin,remove),Msg(104,admin,"question A"),Msg(105,other,"question B"));
+        await Wait(()=>mock.LastOffset==106&&prompts.Count==2);
+        Check(prompts[0][0].content.Contains("private_alf")&&!prompts[0][0].content.Contains("private_bet")&&
+            prompts[1][0].content.Contains("private_bet")&&!prompts[1][0].content.Contains("private_alf"),"Each phone gets its own facts only");
+        Push(Msg(106,admin,"/new"),Msg(107,admin,"fresh"),Press(108,other,remove),Press(109,other,remove));
+        await Wait(()=>mock.LastOffset==110&&prompts.Count==3);
+        Check(prompts[2].Length==2&&prompts[2][0].content.Contains("private_alf")&&config.PersonalFor(other).Length==0,
+            "New chat keeps explicit notes, deletion is personal and single-use");
+        config.Change(file,0,admin,config.User(admin)!,"rights");
+        Check(config.PersonalFor(admin).Length==1&&config.Connect(111,"AnotherBot",TestKey).Personal.Count==0,"Access edits preserve notes, changing bot isolates them");
+        memoryBot.Stop();try{await runMemory;}catch(OperationCanceledException){}
         Check(config.Connect(111,"AnotherBot",TestKey).People.Length==0,"No implicit transfer of operators");
     }
     static async Task PhoneWindow(MainWindow w,bool live)

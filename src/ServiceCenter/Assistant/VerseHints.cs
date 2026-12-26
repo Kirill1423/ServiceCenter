@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace ServiceCenter.Assistant;
 
 public sealed record VerseHint(string Translation,string Reference,BibleVerse Verse);
-public static class VerseHints
+public static partial class VerseHints
 {
     // Normalize spoken numbers in Russian and Ukrainian before resolving against the installed books.
     static readonly Dictionary<string,int> numbers=Build();
@@ -26,25 +26,21 @@ public static class VerseHints
             foreach(var end in new[]{"ый","ая","ий","а"})words[pair.Key.TrimEnd('ь')+end]=pair.Value;
         foreach(var pair in words.ToArray().Where(p=>p.Value>=11&&p.Value<=39&&p.Key.EndsWith("ять")))
             foreach(var end in new[]{"ий","а"})words[pair.Key[..^3]+"ят"+end]=pair.Value;
+        Add(1,1,"первого/первую/першого второго/вторую/другого третьего/третью/третього четвертого/четвертую пятого/пятую шестого/шостого седьмого/сьомого восьмого девятого десятого");
+        foreach(var pair in words.ToArray().Where(p=>p.Key.EndsWith("ый")||p.Key.EndsWith("ий")))
+            words.TryAdd(pair.Key[..^2]+"ого",pair.Value);
         return words;
     }
     static readonly Regex Place=new(@"(?<!\S)(?<book>(?:[123] )?\p{L}{2,24}(?: \p{L}{2,20}){0,2}) (?:глав[аеуы] |розділ[іу]? )?(?<c>[0-9]{1,3}) (?:(?:глав[аеуы]|розділ[іу]?|стих[аеу]?|вірш[іау]?|з|с) ){0,3}(?<v>[0-9]{1,3})(?!\S)",RegexOptions.RightToLeft,TimeSpan.FromMilliseconds(100));
-    public static VerseHint? Find(BibleStore bible,string translation,string text,CancellationToken token=default)
+    public static VerseHint? Find(BibleStore bible,string translation,string text,CancellationToken token=default,bool referenceOnly=false)
     {
         string raw=BibleText.Normalize(text.Length>520?text[^520..]:text);
-        var words=raw.Replace("перше послання","1").Replace("друге послання","2").Replace("первое послание","1").Replace("второе послание","2").Replace("євангеліє від ","").Replace("п ят","пят").Replace("дев ят","девят").Split(' ',StringSplitOptions.RemoveEmptyEntries);
-        for(int i=0;i<words.Length;i++)
-            if(numbers.TryGetValue(words[i],out var n))
-            {
-                if(n>=20&&n%10==0&&i+1<words.Length&&numbers.TryGetValue(words[i+1],out var unit)&&unit<10)
-                {n+=unit;words[i+1]="";}
-                words[i]=n.ToString();
-            }
+        string normal=Spoken(raw);
         var books=bible.Books(translation);
         string Name(BibleVerse v)=>(books.FirstOrDefault(b=>b.Key==v.Book)?.Name??v.Book)+" "+v.Chapter+":"+v.Number;
         int explicitEnd=-1;
         VerseHint? hit=null;
-        string normal=string.Join(' ',words.Where(w=>w.Length!=0));
+
         foreach(Match match in Place.Matches(normal))
         {
             token.ThrowIfCancellationRequested();
@@ -63,6 +59,7 @@ public static class VerseHints
             }
             if(hit!=null)break;
         }
+        if(referenceOnly)return hit;
         if(hit!=null&&explicitEnd+45>=normal.Length)return hit;
         // Require a unique phrase of at least five words. Avoid treating a common fragment as a verse.
         var quote=raw.Split(' ',StringSplitOptions.RemoveEmptyEntries).TakeLast(20).ToArray();
@@ -75,5 +72,17 @@ public static class VerseHints
             if(result.Total==1&&result.Rows.Count==1)return new(translation,Name(result.Rows[0]),result.Rows[0]);
         }
         return hit;
+    }
+    static string Spoken(string raw)
+    {
+        var words=raw.Replace("перше послання до ","1 ").Replace("друге послання до ","2 ").Replace("первое послание к ","1 ").Replace("второе послание к ","2 ").Replace("перше послання","1").Replace("друге послання","2").Replace("первое послание","1").Replace("второе послание","2").Replace("євангеліє від ","").Replace("п ят","пят").Replace("дев ят","девят").Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        for(int i=0;i<words.Length;i++)
+            if(numbers.TryGetValue(words[i],out var n))
+            {
+                if(n>=20&&n%10==0&&i+1<words.Length&&numbers.TryGetValue(words[i+1],out var unit)&&unit<10)
+                {n+=unit;words[i+1]="";}
+                words[i]=n.ToString();
+            }
+        return string.Join(' ',words.Where(w=>w.Length!=0));
     }
 }

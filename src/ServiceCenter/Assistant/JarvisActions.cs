@@ -55,8 +55,8 @@ public sealed partial class MainWindow
     }
     async Task Converse(string query,CancellationToken token)
     {
-        var facts=string.Join("\n",jarvisPage.Notes.Reverse().Select(x=>x.Text));
-        if(facts.Length>1600)facts=facts[..1600];
+        var facts=JarvisContext.Notes(jarvisPage.Notes.Select(x=>x.Text),query,1600);
+        
         bool invite=Regex.IsMatch(query,@"(?i)пригла|запрош");
         string system=T("Вы Джарвис, ИИ-помощник оператора церкви. Отвечайте кратко по-русски, по-деловому, на «вы». Начинайте ответ с «Сэр,».",
             "Ви Джарвіс, ШІ-помічник оператора церкви. Відповідайте стисло українською, діловим тоном, на «ви». Звертайтеся «Сер».")+
@@ -66,8 +66,8 @@ public sealed partial class MainWindow
             "\nНе придумывайте элементы интерфейса. Меню: Настройки, Докладчик, Служение, Очередь песен, Сценарий, Материалы. Сначала предпросмотр. Вывод только по явной команде оператора. "+
             "\n"+T("Справка","Довідка")+" — "+OutputLabel()+"\n"+T("В очереди","У черзі")+" · "+state.SongQueue.Count+
             "\n"+T("Предпросмотр","Перегляд")+" · "+(presentationTitle??"—")+" · "+(presenterDocument==null?"—":$"{previewSlide+1}/{presenterDocument.Slides.Count}")+"\n"+facts;
-        var context=dialogTurns.TakeLast(6).ToList();
-        while(context.Sum(x=>x.content.Length)>4400)context.RemoveAt(0);
+        var context=JarvisContext.SelectTurns(dialogTurns,query);
+        
         var question=new Turn("user",query);
         var queue=state.SongQueue.ToArray();
         var document=presenterDocument;
@@ -98,7 +98,7 @@ public sealed partial class MainWindow
         if(LocalModel.ExtraTime(string.Join(" ",context.Where(t=>t.role=="user").Select(t=>t.content).Append(query)),answer))
         {Bubble(Sir+T("в ответе появилось новое время. Уточните время или попросите текст без него.","у відповіді з’явився новий час. Уточніть його або попросіть текст без часу."));return;}
         dialogTurns.Add(question);dialogTurns.Add(new("assistant",answer));
-        while(dialogTurns.Count>8)dialogTurns.RemoveAt(0);
+        while(dialogTurns.Count>24)dialogTurns.RemoveRange(0,2);
         Bubble(answer,dialogue:true);
     }
     string ActionLabel(JarvisStep item)=>(item.Kind switch{

@@ -6,8 +6,8 @@ using ServiceCenter.Telegram;
 
 namespace ServiceCenter.Assistant;
 
-internal record JournalLine(Guid Id,string Text,bool Mine=false,bool Dialogue=false);
-internal record JournalChange(string Kind,Guid Id=default,string Text="",bool Mine=false,long Since=-1,bool Dialogue=false);
+internal record JournalLine(Guid Id,string Text,bool Mine=false,bool Dialogue=false,Guid Thread=default,Guid ReplyTo=default);
+internal record JournalChange(string Kind,Guid Id=default,string Text="",bool Mine=false,long Since=-1,bool Dialogue=false,Guid Thread=default,Guid ReplyTo=default);
 internal record JournalPage(long Revision,JournalLine[] Messages,JournalLine[] Notes)
 {
     internal static readonly JournalPage Empty=new(0,[],[]);
@@ -52,7 +52,7 @@ internal sealed class JarvisJournal
             {
                 case "append" when text.Length is >0 and <=8192:
                     if(messages.Any(m=>m.Id==change.Id))return page;
-                    messages.Add(new(change.Id,text,change.Mine,change.Dialogue));
+                    messages.Add(new(change.Id,text,change.Mine,change.Dialogue,change.Thread,change.ReplyTo));
                     while(messages.Count>160||messages.Sum(m=>m.Text.Length)>90000)messages.RemoveAt(0);
                     break;
                 case "note" when text.Length is >0 and <=400:

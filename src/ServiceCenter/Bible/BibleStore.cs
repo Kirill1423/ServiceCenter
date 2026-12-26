@@ -86,6 +86,25 @@ public sealed class BibleStore
         using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="SELECT count(*) FROM bible_search WHERE bible_search MATCH $q AND translation=$id";cmd.Parameters.AddWithValue("$q",match);cmd.Parameters.AddWithValue("$id",translation);token.ThrowIfCancellationRequested();int total=Convert.ToInt32(cmd.ExecuteScalar());
         cmd.CommandText="SELECT v.book,v.chapter,v.verse,v.body FROM bible_search s JOIN verses v ON v.translation=s.translation AND v.book=s.book AND v.chapter=s.chapter AND v.verse=s.verse JOIN books b ON b.translation=v.translation AND b.book=v.book WHERE bible_search MATCH $q AND s.translation=$id ORDER BY b.sort,v.chapter,v.verse LIMIT 100 OFFSET $offset";cmd.Parameters.AddWithValue("$offset",Math.Max(0,page)*100);using var r=cmd.ExecuteReader();var rows=new List<BibleVerse>();while(r.Read()){token.ThrowIfCancellationRequested();rows.Add(ReadVerse(r));}return(rows,total);
     }
+    // One indexed search for overlapping three-word phrases, restricted to the selected translation.
+    internal List<BibleVerse> SermonCandidates(string id,string[] words,CancellationToken token)
+    {
+        var terms=new HashSet<string>();
+        for(int i=2;i<words.Length;i++)
+        {
+            var phrase=string.Join(" ",words,i-2,3);
+            if(phrase.Length is >=8 and <=180&&!phrase.Any(char.IsDigit))terms.Add("\""+phrase+"\"");
+        }
+        if(terms.Count==0)return [];
+        using var c=Open();using var cmd=c.CreateCommand();
+        cmd.CommandText="SELECT v.book,v.chapter,v.verse,v.body FROM bible_search s JOIN verses v ON v.translation=s.translation AND v.book=s.book AND v.chapter=s.chapter AND v.verse=s.verse WHERE bible_search MATCH $q AND s.translation=$id ORDER BY s.rank LIMIT 80";
+        cmd.Parameters.AddWithValue("$q",string.Join(" OR ",terms));cmd.Parameters.AddWithValue("$id",id);
+        token.ThrowIfCancellationRequested();
+        using var reader=cmd.ExecuteReader();
+        var results=new List<BibleVerse>();
+        while(reader.Read()){token.ThrowIfCancellationRequested();results.Add(ReadVerse(reader));}
+        return results;
+    }
     public void Remove(string id)
     {
         lock(writerGate){using var c=Open();using var tx=c.BeginTransaction();using var cmd=c.CreateCommand();cmd.Transaction=tx;cmd.CommandText="DELETE FROM bible_search WHERE translation=$id;DELETE FROM verses WHERE translation=$id;DELETE FROM books WHERE translation=$id;DELETE FROM translations WHERE id=$id;";cmd.Parameters.AddWithValue("$id",id);cmd.ExecuteNonQuery();tx.Commit();}

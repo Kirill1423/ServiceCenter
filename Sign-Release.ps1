@@ -49,6 +49,8 @@ try{
         }
         $ru
         ''
+        "[Память Джарвиса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/jarvis-memory.md)"
+        "[Подсказки стихов](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/sermon-hints.md)"
         "[Материалы, уведомления и права Джарвиса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/phone-materials.md)"
         "[Управление с телефона](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/54-update-0326.md)"
         "[Хор, шрифты и видео](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/53-update-0325.md)"
@@ -70,6 +72,8 @@ try{
         }
         $uk
         ''
+        "[Пам'ять Джарвіса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/jarvis-memory.md)"
+        "[Підказки віршів](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/sermon-hints.md)"
         "[Матеріали, сповіщення й права Джарвіса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/phone-materials.md)"
         "[Керування з телефона](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/54-update-0326.md)"
         "[Хор, шрифти й відео](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/53-update-0325.md)"

@@ -43,6 +43,14 @@ if(!$NativeBaseline -and [version]$Version -ge [version]'0.30.1'){
         foreach($file in @('README.md','src/ServiceCenter.UpdateHost/Program.cs','src/ServiceCenter/Updates/ReleaseTicket.cs','src/ServiceCenter/Updates/UpdateUi.cs','src/ServiceCenter/Updates/ReleaseFeed.cs','src/ServiceCenter/Updates/UpdateBackup.cs','tests/Update301Checks/Program.cs','src/ServiceCenter.Speech/SpeechReceiver.cs','src/ServiceCenter.SpeechSender/RecognitionSession.cs','Sign-Release.ps1','Prepare-PublicBuild.ps1','docs/41-update-0301.md')){
             if(!$zip.GetEntry($file)){throw "Missing public source: $file"}
         }
+        if([version]$Version -ge [version]'0.32.8'){
+            foreach($file in @('JarvisContext','PhoneMemory','SermonHints','SermonUi')){
+                if(!$zip.GetEntry("src/ServiceCenter/Assistant/$file.cs")){throw "Missing assistant module $file"}
+            }
+            foreach($guide in @('jarvis-memory','sermon-hints')){
+                if(!$zip.GetEntry("docs/$guide.md")){throw "Missing guide $guide"}
+            }
+        }
         if([version]$Version -ge [version]'0.32.7'){
             foreach($file in @('PhoneHistory','PhoneAlerts','PhoneIncoming','PhoneSending','PhoneSendingUi','VoiceTelegram','PhoneMaterials','PhoneSlideEdit','JarvisBotFiles')){
                 if(!$zip.GetEntry("src/ServiceCenter/Assistant/$file.cs")){throw "Missing bot module $file"}

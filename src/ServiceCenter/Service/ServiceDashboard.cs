@@ -31,6 +31,8 @@ public sealed partial class MainWindow
         serviceSummary=Text("");serviceSummary.FontWeight=FontWeights.SemiBold;
         serviceSummary.Margin=new Thickness(1,2,1,9);
         var head=new StackPanel{Children={heading,serviceScope,serviceSummary}};
+        phoneGuard=Button("",()=>SetPhoneGuard(!state.PhoneLocked));phoneGuard.Tag="PhoneGuard";
+        RefreshGuard();head.Children.Add(phoneGuard);
         DockPanel.SetDock(head,Dock.Top);root.Children.Add(head);
         serviceList=new StackPanel();
         displayedRows=[];expandedChecks.Clear();
@@ -66,7 +68,7 @@ public sealed partial class MainWindow
         dialog.Height=Math.Min(dialog.Height,Math.Max(410,ActualHeight-35));
         dialog.Closed+=(_,_)=>{
             serviceWindow=null;serviceList=null;serviceSummary=null;serviceScope=null;serviceFooter=null;
-            serviceRefresh=null;displayedRows=[];
+            phoneGuard=null;serviceRefresh=null;displayedRows=[];
             if(!ServiceRunning)StopServiceChecks();
         };
         UpdatePreparation();dialog.Show();serviceTimer.Start();CheckService(true);

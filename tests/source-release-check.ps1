@@ -43,6 +43,11 @@ if(!$NativeBaseline -and [version]$Version -ge [version]'0.30.1'){
         foreach($file in @('README.md','src/ServiceCenter.UpdateHost/Program.cs','src/ServiceCenter/Updates/ReleaseTicket.cs','src/ServiceCenter/Updates/UpdateUi.cs','src/ServiceCenter/Updates/ReleaseFeed.cs','src/ServiceCenter/Updates/UpdateBackup.cs','tests/Update301Checks/Program.cs','src/ServiceCenter.Speech/SpeechReceiver.cs','src/ServiceCenter.SpeechSender/RecognitionSession.cs','Sign-Release.ps1','Prepare-PublicBuild.ps1','docs/41-update-0301.md')){
             if(!$zip.GetEntry($file)){throw "Missing public source: $file"}
         }
+        if([version]$Version -ge [version]'0.32.6'){
+            foreach($file in @('src/ServiceCenter/Assistant/PhonePlayback.cs','src/ServiceCenter/Assistant/PhoneControl.cs','src/ServiceCenter/Computers/PhoneRouting.cs','docs/54-update-0326.md')){
+                if(!$zip.GetEntry($file)){throw "Missing phone control source $file"}
+            }
+        }
         if([version]$Version -ge [version]'0.32.5'){
             foreach($file in @('src/ServiceCenter/ChoirUi.cs','src/ServiceCenter/Songs/SongWorkbench.cs','src/ServiceCenter/Video/CompositionPlayer.cs','src/ServiceCenter/Video/VideoView.cs','docs/53-update-0325.md')){
                 if(!$zip.GetEntry($file)){throw "Missing source: $file"}

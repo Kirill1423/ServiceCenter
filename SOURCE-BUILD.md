@@ -1,4 +1,4 @@
-# ServiceCenter 0.32.5 source and build inputs
+# ServiceCenter 0.32.6 source and build inputs
 
 The optional speech archive is verified against the exact published ZIP, including its size and SHA-256 in ComponentFiles.cs. For a new release, run Publish-SpeechSender.ps1 before building the main program and pin the resulting artifact, version and URL there. Do not repackage it after building. Update313Checks uses simulated downloads by default. Its optional --live mode accepts the ZIP and the 16 kHz mono speech fixture, and reads the local Ollama inventory.
 
@@ -79,7 +79,7 @@ set the remaining environment variables. Downloads are required on first build.
    Use `./build.ps1 -PackageOnly` to skip the development suites. Both modes
    check the output process and native payload.
 8. Compile the separate installer test with `tools/inno/ISCC.exe /DTestBuild
-   installer/ServiceCenter.iss` and run `tests/installer-stage3.ps1 -Version 0.32.5 -BaselineSetup artifacts/ServiceCenter-Test-Setup-0.32.4.exe`.
+   installer/ServiceCenter.iss` and run `tests/installer-stage3.ps1 -Version 0.32.6 -BaselineSetup artifacts/ServiceCenter-Test-Setup-0.32.5.exe`.
 9. `Package-Source.ps1` packages the accompanying application source. No
    generated binaries, live profiles, credentials or user presentation files
    are included in that archive.
@@ -87,9 +87,9 @@ set the remaining environment variables. Downloads are required on first build.
 Build results are not claimed to be bit-for-bit reproducible. Live Telegram
 authorization, actual sending and Windows 10 require user-environment validation.
 
-## Release 0.32.5 layout
+## Release 0.32.6 layout
 
-The application payload is built under artifacts/release-0.32.5/app. This version requires the matching Telegram client under artifacts/Unigram-0.32.4 for embedded chat transitions and bot integration. Publish-Unigram.ps1 prepares that component. The build script copies it into the new payload, prepares notices and passes version and payload arguments to Inno Setup. Run tests/source-release-check.ps1 -Version 0.32.5 on the resulting source archive.
+The application payload is built under artifacts/release-0.32.6/app. This version requires the matching Telegram client under artifacts/Unigram-0.32.4 for embedded chat transitions and bot integration. Publish-Unigram.ps1 prepares that component. The build script copies it into the new payload, prepares notices and passes version and payload arguments to Inno Setup. Run tests/source-release-check.ps1 -Version 0.32.6 on the resulting source archive.
 
 Update311Checks starts two isolated local windows and exercises pairing, reconnect, simulated model requests and live caption transport. Publish-SpeechSender.ps1 builds the optional speech ZIP separately. Use Prepare-SpeechAssets.ps1 for the pinned model and speech test sample.
 

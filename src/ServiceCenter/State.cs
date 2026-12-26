@@ -110,6 +110,7 @@ public sealed class AppState
     public string AssistantAddress {get;set;}="127.0.0.1";
     public int AssistantPort {get;set;}=47633;
     public int SpeechPort {get;set;}=47631;
+    public bool PhoneLocked {get;set;}
     public bool ComparisonPrimary {get;set;}=true;
     public bool Standalone {get;set;}
     public string ComputerName {get;set;}="";

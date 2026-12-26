@@ -36,7 +36,7 @@ public sealed partial class MainWindow
         speechReceiver?.Buffer.Snapshot(),shareJournalActive,
         new(computerPair!.Model,computerPair.Journal,assistantPair!=null&&!computerModelFailed,
             sharedPair!=null,TransferReady,nextPing,replyPing,computerModelFailed,WatchingLoad,peerReport?.Observe==true?loadReader.Read():null),pendingOrder,
-        computerPair.Primary?null:ServiceSnapshot());
+        computerPair.Primary?null:ServiceSnapshot(),phoneOrder,computerPair.Primary?null:PhoneSnapshot());
 
     async Task CheckComputer()
     {
@@ -153,7 +153,7 @@ public sealed partial class MainWindow
         computerFrames++;lastFrame=Environment.TickCount64;
         if(peerReport?.Ping!=frame.Report?.Ping)retryModel=default;
         peerReport=frame.Report;replyPing=frame.Report?.Ping??0;
-        ReceiveControl(frame);
+        ReceiveControl(frame);ReceivePhone(frame);
         if(!computerPair!.Primary&&frame.Songs!=null&&(remoteTransfers==null||remoteTransfers.IsCompleted)&&DateTime.UtcNow>=retrySongs)
         {
             retrySongs=DateTime.UtcNow.AddSeconds(5);
@@ -213,7 +213,7 @@ public sealed partial class MainWindow
     bool AssistantIdle=>assistantWork==null&&conversations.Count==0&&pendingJournal.IsCompleted;
     async Task EndServices()
     {
-        peerReport=null;lastFrame=0;replyPing=0;checkResult="";
+        ClearPhoneLink();peerReport=null;lastFrame=0;replyPing=0;checkResult="";
         computerCaption=null;speechRevision=-1;
         modelWatch?.Cancel();
         await ClearServiceControl(false);

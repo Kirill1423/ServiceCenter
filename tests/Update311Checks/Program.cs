@@ -192,6 +192,33 @@ static class Program
         Check(Field(main,"assistantPair")==null&&Field(other,"speechReceiver")==null,"No implicit microphone or model access");
         await ComparisonLink.Fetch((string)Field(other,"comparisonRemoteCode")!,CancellationToken.None,probe:true);
         Check(true,"Comparison probe via negotiated ticket");
+        var primaryState=(AppState)Field(main,"state")!;var secondaryState=(AppState)Field(other,"state")!;
+        Task<string> Route(PhoneTarget target,PhoneAction action)=>(Task<string>)typeof(MainWindow).GetMethod("RoutePhone",flags)!
+            .Invoke(main,[target,action,"",CancellationToken.None])!;
+        primaryState.ServiceActive=true;
+        Check((await Route(PhoneTarget.Secondary,PhoneAction.Lock)).Contains("не запущено")&&!secondaryState.PhoneLocked,"Inactive secondary refuses control");
+        secondaryState.ServiceActive=true;
+        await Route(PhoneTarget.Secondary,PhoneAction.Lock);
+        Check(secondaryState.PhoneLocked&&!primaryState.PhoneLocked,"Independent secondary guard");
+        Check((await Route(PhoneTarget.Both,PhoneAction.Status)).Contains("заблокировано"),"Status remains accessible");
+        Check((await Route(PhoneTarget.Secondary,PhoneAction.Show)).Contains("заблокировано"),"Guard blocks projection");
+        string queue=await Route(PhoneTarget.Both,PhoneAction.Queue);
+        Check(queue.Contains("Проектор")&&queue.Contains("Титры")&&!queue.Contains(".pptx"),"Independent queue titles while locked");
+        Check((await Route(PhoneTarget.Secondary,PhoneAction.Music)).Contains("заблокировано"),"Media lock enforced");
+        await Route(PhoneTarget.Both,PhoneAction.Unlock);
+        Check((await Route(PhoneTarget.Secondary,PhoneAction.Shot)).Contains("нет слайда"),"No desktop fallback");
+        var sample=new PngBitmapEncoder();
+        sample.Frames.Add(BitmapFrame.Create(BitmapSource.Create(8,8,96,96,PixelFormats.Bgr32,null,new byte[256],32)));
+        using var stream=new MemoryStream();sample.Save(stream);
+        string encoded=MainWindow.PhoneJpeg(stream.ToArray());
+        Check(encoded.StartsWith("jpeg:")&&Convert.FromBase64String(encoded[5..]) is [255,216,..],"Output-only JPEG encoding");
+        Check(!secondaryState.PhoneLocked&&!primaryState.PhoneLocked,"Unlock through paired channel");
+        var ticket=(Guid)Field(other,"phoneTicket")!;
+        void Deliver(long stamp)=>typeof(MainWindow).GetMethod("ReceivePhone",flags)!.Invoke(other,
+            [new ComputerFrame(PhoneCommand:new(ticket,stamp,PhoneAction.Lock))]);
+        Deliver(Environment.TickCount64-6000);Deliver(Environment.TickCount64);
+        Check(!secondaryState.PhoneLocked,"Expired frame and reused ticket rejected");
+        primaryState.ServiceActive=secondaryState.ServiceActive=false;
         other.Close();
         await Until(()=>!Ready(main)&&!(bool)Field(main,"computerOnline")!&&!other.IsVisible,"Offline status and teardown");
         Check(Get<TextBlock>(main,"SongLink").Text.Contains("Нет связи")&&!Get<Button>(main,"CompareLinked").IsEnabled,"Disconnected view and controls");

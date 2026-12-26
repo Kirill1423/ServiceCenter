@@ -42,7 +42,7 @@ public sealed partial class MainWindow
                 if(person!=null)ShowNotice(NoticeLevel.Warning,AssistantName,T("Запрос доступа · ","Запит доступу · ")+person.Name,
                     actionLabel:T("Проверить","Перевірити"),action:AssistantPreferences);
             },AskModel,()=>state.ComputerName+"\n"+OutputLabel()+"\n"+T("В очереди","У черзі")+" · "+state.SongQueue.Count,
-            ()=>string.Join("\n",jarvisPage.Notes.Select(x=>x.Text))){Prepare=PhoneDraft,Remember=PhoneRemember};
+            ()=>string.Join("\n",jarvisPage.Notes.Select(x=>x.Text))){Control=RoutePhone,Prepare=PhoneDraft,Remember=PhoneRemember};
         botNote=T("Подключение…","З’єднання…");refreshBotPanel?.Invoke();
         try{await session.Run();}
         catch(OperationCanceledException){}

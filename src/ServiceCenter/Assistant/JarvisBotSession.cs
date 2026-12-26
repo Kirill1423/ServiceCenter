@@ -26,7 +26,7 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
     }
     internal void Forget(long id)
     {
-        Invalidate(id);
+        targets.Remove(id);Invalidate(id);
         if(jobs.TryGetValue(id,out var task))task.Cancel();
         conversations.Remove(id);pending.Remove(id);
     }
@@ -135,6 +135,7 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
         {
             await Tell(id,Welcome(person));return;
         }
+        if(await PhoneText(person,text,now-date))return;
         if(text=="/status"||text==T("Состояние","Стан"))
         {
             await Tell(id,person.Has(BotRights.Status)?status():Denied());return;
@@ -146,7 +147,7 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
         if(jobs.ContainsKey(id)||jobs.Count>=3){await Tell(id,T("Ещё готовлю ответ. Повторите позже.","Ще готую відповідь. Повторіть пізніше."));return;}
         _=Answer(id,text);
     }
-    string Welcome(BotPerson p)=>T("Доступ открыт","Доступ відкрито")+" · "+p.Name+"\n"+
+    string Welcome(BotPerson p)=>T("Доступ открыт","Доступ відкрито")+" · "+p.Name+"\n"+(Control==null?"":Controls(p)+"\n")+
         T("Сэр, /status — состояние ПК, /tasks — поручения, /memory — общие заметки. Попробуйте «Попроси у Богдана список песен на завтра». Отправка только после выбора адресата.",
           "Сер, /status — стан ПК, /tasks — доручення, /memory — спільні нотатки. Спробуйте «Запитай у Богдана список пісень на завтра». Надсилання лише після вибору адресата.");
     string Denied()=>T("Недостаточно прав.","Недостатньо прав.");

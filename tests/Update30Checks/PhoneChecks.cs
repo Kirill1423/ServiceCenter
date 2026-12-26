@@ -18,10 +18,18 @@ static partial class JarvisChecks
     {
         internal Channel<object[]> Updates=Channel.CreateUnbounded<object[]>();
         internal List<JsonElement> Sent=[];
-        internal bool Conflict,FailNext;
+        internal bool Conflict,FailNext,PhotoSent;
         internal long LastOffset=-5;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r,CancellationToken ct)
         {
+            if(r.RequestUri!.Segments[^1]=="sendPhoto")
+            {
+                var parts=((MultipartFormDataContent)r.Content!).ToDictionary(x=>x.Headers.ContentDisposition!.Name!.Trim('"'));
+                PhotoSent=await parts["disable_notification"].ReadAsStringAsync(ct)=="true"&&
+                    await parts["chat_id"].ReadAsStringAsync(ct)=="12345"&&
+                    (await parts["photo"].ReadAsByteArrayAsync(ct)) is [255,216,255,217];
+                return new(HttpStatusCode.OK){Content=new StringContent("{\"ok\":true,\"result\":true}",Encoding.UTF8,"application/json")};
+            }
             using var doc=JsonDocument.Parse(await r.Content!.ReadAsStringAsync(ct));
             var data=doc.RootElement;
             object result;
@@ -51,6 +59,8 @@ static partial class JarvisChecks
         try{await api.Identity(default);throw new Exception("Webhook conflict missed");}
         catch(BotFailure e){Check(e.Status==409&&!e.ToString().Contains(TestKey),"Webhook conflict, no token in errors");}
         mock.Conflict=false;
+        await api.SendOutput(12345,"ПК",[255,216,255,217],default);
+        Check(mock.PhotoSent,"Silent output attachment delivered to the selected chat");
         var (bot,name)=await api.Identity(default);
         var config=new JarvisBotAccess(bot,name,TestKey,log:[new(DateTimeOffset.UtcNow.AddDays(-31),1,"expired",2)]);
         config.Save(file);config=JarvisBotAccess.Load(file);
@@ -96,6 +106,20 @@ static partial class JarvisChecks
         Check(mock.Sent.Count==sent+1&&mock.Sent.Last().GetProperty("text").GetString()=="ready"&&prompts.Count==3,
             "Reconnect resumes cursor, skips stale commands and old approvals");
         restored.Stop();try{await reconnect;}catch(OperationCanceledException){}
+        var routed=new List<(PhoneTarget,PhoneAction)>();
+        var test=new JarvisBotSession(api,config,file,false,()=>true,_=>{},_=>{},(_,_)=>Task.FromResult(""),()=>"ready",()=>"")
+        {Control=(target,action,arg,_)=>{routed.Add((target,action));return Task.FromResult("ok");}};
+        var loop=test.Run();Push(Msg(61,admin,"/next"));await Wait(()=>mock.LastOffset==62);
+        Push(Msg(62,admin,"/pc both"),Msg(63,admin,"/next"),Msg(64,other,"/status"),Msg(65,other,"/unlock"),
+            Msg(66,other,"/show"),Msg(67,admin,"/hide",age:20),Msg(68,admin,"/pc 2"),Msg(69,admin,"/unlock"));
+        await Wait(()=>mock.LastOffset==70);
+        Push(Msg(70,other,"/queue"),Msg(71,other,"/shot"),Msg(72,other,"/music play"),
+            Msg(73,admin,"/video pause"),Msg(74,admin,"/verse Ін 3:16"),Msg(75,admin,"/open 2"));
+        await Wait(()=>mock.LastOffset==76);
+        Check(routed.SequenceEqual([(PhoneTarget.Both,PhoneAction.Next),(PhoneTarget.Primary,PhoneAction.Status),
+            (PhoneTarget.Secondary,PhoneAction.Unlock),(PhoneTarget.Primary,PhoneAction.Queue),
+            (PhoneTarget.Secondary,PhoneAction.Video),(PhoneTarget.Secondary,PhoneAction.Verse),(PhoneTarget.Secondary,PhoneAction.Open)]),"Private targets, admin unlock, projector permission and expiry");
+        test.Stop();try{await loop;}catch(OperationCanceledException){}
         Check(config.Connect(111,"AnotherBot",TestKey).People.Length==0,"No implicit transfer of operators");
     }
     static async Task PhoneWindow(MainWindow w,bool live)

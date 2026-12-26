@@ -70,7 +70,7 @@ internal sealed record ServiceOrder(long Number,ServiceAction Action);
 internal enum ServiceIssue { None, Busy, Permission, Model, Speech, MissingDevice, MissingPackage, SeparateWindow }
 internal sealed record CatalogState(int Present,int Partial,bool Online,bool Locked,ServiceAction? Running,int Percent,bool Failed);
 internal sealed record ServiceView(long Received,ServiceIssue Issue,bool ModelBusy,bool Loaded,bool SpeechBusy,bool Capturing,bool RemoteMic,bool Device,bool Captions,bool Model,CatalogState? Catalog);
-internal sealed record ComputerFrame(string? Songs=null,string? Model=null,SubtitleSnapshot? Caption=null,bool Journal=false,LinkReport? Report=null,ServiceOrder? Order=null,ServiceView? View=null)
+internal sealed record ComputerFrame(string? Songs=null,string? Model=null,SubtitleSnapshot? Caption=null,bool Journal=false,LinkReport? Report=null,ServiceOrder? Order=null,ServiceView? View=null,PhoneOrder? PhoneCommand=null,PhoneView? Phone=null)
 {
     internal void Validate(IPAddress peer,bool localPrimary)
     {
@@ -83,6 +83,9 @@ internal sealed record ComputerFrame(string? Songs=null,string? Model=null,Subti
         if(localPrimary?Songs!=null:Model!=null||Caption!=null||Journal)throw new InvalidDataException();
         if(localPrimary?Order!=null:View!=null)throw new InvalidDataException();
         if(Order is {} command&&(command.Number<=0||!Enum.IsDefined(command.Action)))throw new InvalidDataException();
+        if(localPrimary?PhoneCommand!=null:Phone!=null)throw new InvalidDataException();
+        if(PhoneCommand is {} cmd&&(cmd.Ticket==Guid.Empty||cmd.Stamp<0||cmd.Arg is not {Length:<=160}||!Enum.IsDefined(cmd.Action)))throw new InvalidDataException();
+        if(Phone is {} phone&&(phone.Ticket==Guid.Empty||phone.Stamp<0||phone.Status is not {Length:<=1024}||phone.Result is not {Length:<=64005}))throw new InvalidDataException();
         Check(Songs,"SCCP1-");Check(Model,"SCAI1-");
         if(Caption!=null&&(Caption.State is not ("connected" or "waiting" or "paused" or "stopped")||
             Caption.Text==null||Caption.Text.Length>SpeechProtocol.MaxText))throw new InvalidDataException();
@@ -257,7 +260,7 @@ internal sealed class ComputerLink(ComputerPair initial,string name,Action<Compu
                     {
                         using var tick=Deadline(token,15);
                         await ComparisonLink.Send(tls,offer(),tick.Token);
-                        var frame=await ComparisonLink.Receive<ComputerFrame>(tls,24576,tick.Token);
+                        var frame=await ComparisonLink.Receive<ComputerFrame>(tls,131072,tick.Token);
                         frame.Validate(peer,Pair.Primary);
                         await receive(frame,tick.Token);
                         await Task.Delay(450,token);

@@ -69,6 +69,15 @@ internal sealed class JarvisBotApi
     }
     internal Task Acknowledge(string id,string text,CancellationToken ct)=>
         Call("answerCallbackQuery",new{callback_query_id=id,text},ct);
+    internal async Task SendOutput(long id,string caption,byte[] jpg,CancellationToken ct)
+    {
+        using var form=new MultipartFormDataContent();
+        form.Add(new StringContent(id.ToString(System.Globalization.CultureInfo.InvariantCulture)),"chat_id");
+        form.Add(new StringContent(caption),"caption");
+        form.Add(new StringContent("true"),"disable_notification");
+        form.Add(new ByteArrayContent(jpg),"photo","output.jpg");
+        await Post("sendPhoto",form,ct);
+    }
     internal async Task SetAvatar(byte[] jpg,CancellationToken ct)
     {
         var form=new MultipartFormDataContent();

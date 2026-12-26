@@ -50,7 +50,7 @@ public sealed partial class MainWindow
             if(auditBusy){auditStop?.Cancel();status.Text=T("Проверка библиотеки остановлена","Перевірку бібліотеки зупинено");}
             serviceSaveAt=Environment.TickCount64+15000;
         }
-        state.ServiceActive=active;
+        CancelPhoneWork();phoneTicket=Guid.NewGuid();state.ServiceActive=active;
         if(!active)StopPhoneBot();else refreshBotPanel?.Invoke();
         library.PauseIndexing(active);preparation?.Pause(active);
         if(!active)

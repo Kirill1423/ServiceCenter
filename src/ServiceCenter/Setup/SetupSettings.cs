@@ -67,7 +67,7 @@ public sealed partial class MainWindow
             if(before.Language!=state.Language)
             {
                 Build();
-                Title=T("Центр служения","Центр служіння")+" · "+BuildInfo.Version;
+                Title=BuildInfo.WindowTitle(state.Language);
             }
             Settings();
             AddHistory(T("Настроен компьютер","Налаштовано комп’ютер")+" · "+state.ComputerName);

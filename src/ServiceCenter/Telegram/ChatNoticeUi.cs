@@ -68,7 +68,7 @@ public sealed partial class MainWindow
     {
         var prior=chatCards.FirstOrDefault(c=>c.Data.Account==notice.Account&&c.Data.Id==notice.Id);
         if(notice.Removed){if(prior!=null)RemoveChatCard(prior);ArrangeChatNotices();return;}
-        if(prior!=null||!state.TelegramNotifications||telegramClosing||ServiceRunning)return;
+        if(prior!=null||!state.TelegramNotifications||telegramClosing)return;
         var popup=new Window
         {
             Title="Telegram",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,

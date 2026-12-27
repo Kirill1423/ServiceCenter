@@ -47,7 +47,26 @@ static partial class JarvisChecks
             try
             {
                 Directory.CreateDirectory(root);
-                if(args.Contains("--live-web"))
+                if(args.Contains("--live-commands"))
+                {
+                    var model=new LocalModel(LocalModel.Small);
+                    int passed=0;
+                    foreach(var (request,expected) in new[]{
+                        ("Перелистни слайд вперёд на трансляции","stream next"),
+                        ("У залі постав музику на паузу, будь ласка","hall music pause"),
+                        ("На обоих компьютерах подготовь песню из очереди под номером три","both open 3"),
+                        ("Как лучше оформить слайды?","NONE"),
+                        ("Виведи п'ятий слайд на трансляцію","stream slide 5"),
+                        ("Останови воспроизведение музыки в зале","hall music stop"),
+                        ("Не переключай слайды","NONE")})
+                    {
+                        var answer=await model.Ask(JarvisBotSession.Interpretation(request),default);
+                        Console.WriteLine($"LIVE {expected} => {answer}");
+                        if(answer.Trim()==expected&&(expected=="NONE"||JarvisBotSession.Suggestion(answer,out _,out _)))passed++;
+                    }
+                    Check(passed==7,"Live model commands "+passed+"/7");
+                }
+                else if(args.Contains("--live-web"))
                 {
                     foreach(bool uk in new[]{false,true})
                     {

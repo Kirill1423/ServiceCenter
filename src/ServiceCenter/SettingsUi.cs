@@ -19,11 +19,11 @@ public sealed partial class MainWindow
         settingsRoot=new StackPanel{Margin=new Thickness(16),Tag="Settings"};
         settingsRoot.Children.Add(new TextBlock{Text=T("Настройки","Налаштування"),Style=(Style)FindResource("SettingsHeading")});
         var tabs=new WrapPanel{Margin=new Thickness(0,8,0,16)};
-        foreach(var section in new[]{("general",T("Общие","Загальні")),("computers",T("Компьютеры","Комп’ютери")),("components",T("Компоненты","Компоненти")),("output",T("Экран вывода","Екран виведення")),("projection",T("Оформление","Оформлення")),("templates",T("Шаблоны песен","Шаблони пісень")),("bible",T("Библия","Біблія")),("music",T("Музыка","Музика")),("cache",T("Кеш презентаций","Кеш презентацій")),("folders",T("Папки презентаций","Папки презентацій")),("maintenance",T("Обслуживание библиотеки","Обслуговування бібліотеки")),("telegram","Telegram"),("speech",T("Субтитры","Субтитри")),("assistant",T("ИИ-помощник","ШІ-помічник")),("comparison",T("Сравнение песен","Порівняння пісень")),("keys",T("Горячие клавиши","Гарячі клавіші")),("updates",T("Обновления","Оновлення"))})
+        foreach(var section in new[]{("general",T("Общие","Загальні")),("computers",T("Компьютеры","Комп’ютери")),("components",T("Компоненты","Компоненти")),("output",T("Экран вывода","Екран виведення")),("projection",T("Оформление","Оформлення")),("templates",T("Шаблоны песен","Шаблони пісень")),("bible",T("Библия","Біблія")),("music",T("Музыка","Музика")),("cache",T("Кеш презентаций","Кеш презентацій")),("folders",T("Папки презентаций","Папки презентацій")),("maintenance",T("Обслуживание библиотеки","Обслуговування бібліотеки")),("telegram","Telegram"),("speech",T("Субтитры","Субтитри")),("assistant",T("ИИ-помощник","ШІ-помічник")),("comparison",T("Сравнение песен","Порівняння пісень")),("keys",T("Горячие клавиши","Гарячі клавіші")),("diagnostics",T("Диагностика","Діагностика")),("updates",T("Обновления","Оновлення"))})
         {
             string key=section.Item1;var button=Button(section.Item2,()=>SelectSettingsCategory(key));button.Tag="SettingsCategory:"+key;
             button.ToolTip=section.Item2;
-            string icon=key switch{"updates"=>"lucide-circle-check","general"=>"fluent-settings","components" or "projection" or "templates" or "maintenance"=>"lucide-layers","output" or "computers"=>"lucide-monitor","bible"=>"fluent-book","music"=>"fluent-speaker_2","folders"=>"fluent-folder","telegram" or "assistant"=>"fluent-chat","speech"=>"fluent-speaker_2","comparison"=>"lucide-layers",_=>"lucide-keyboard"};
+            string icon=key switch{"updates" or "diagnostics"=>"lucide-circle-check","general"=>"fluent-settings","components" or "projection" or "templates" or "maintenance"=>"lucide-layers","output" or "computers"=>"lucide-monitor","bible"=>"fluent-book","music"=>"fluent-speaker_2","folders"=>"fluent-folder","telegram" or "assistant"=>"fluent-chat","speech"=>"fluent-speaker_2","comparison"=>"lucide-layers",_=>"lucide-keyboard"};
             var caption=new StackPanel{Orientation=Orientation.Horizontal};caption.Children.Add(DesignIcon(icon));caption.Children.Add(new TextBlock{Text=section.Item2,VerticalAlignment=VerticalAlignment.Center});button.Content=caption;
             System.Windows.Automation.AutomationProperties.SetName(button,section.Item2);
             settingsNavigation[key]=button;tabs.Children.Add(button);
@@ -55,6 +55,7 @@ public sealed partial class MainWindow
                 case "telegram":TelegramSettings(form);break;
                 case "speech":SpeechSettings(form);break;
                 case "assistant":AssistantSettings(form);break;
+                case "diagnostics":DiagnosticsSettings(form);break;
                 case "updates":UpdateSettings(form);break;
                 case "comparison":ComparisonSettings(form);break;
                 case "keys":ShortcutSettings(form);OutputShortcutSettings(form);break;
@@ -63,7 +64,8 @@ public sealed partial class MainWindow
         }
         settingsBody.Children.Clear();
         Detach(form);
-        var heading=new TextBlock{Text=(string)settingsNavigation[key].ToolTip,Style=(Style)FindResource("SectionHeading")};
+        var component=key switch{"computers"=>"SINAI Link","templates"=>"SINAI Studio","speech"=>"SINAI Speech","assistant"=>"J.A.R.V.I.S.",_=>""};
+        var heading=new TextBlock{Text=(string)settingsNavigation[key].ToolTip+(component.Length==0?"":" · "+component),Style=(Style)FindResource("SectionHeading")};
         var content=new StackPanel();content.Children.Add(heading);content.Children.Add(form);
         settingsBody.Children.Add(new Border{Style=(Style)FindResource("SettingsCard"),Child=content});
         UiMotion.FadeIn(settingsBody);
@@ -88,7 +90,7 @@ public sealed partial class MainWindow
                 if(auto!=state.AutoStart){using var run=Registry.CurrentUser.CreateSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run");if(auto)run.SetValue("ServiceCenter","\""+Environment.ProcessPath+"\"");else run.DeleteValue("ServiceCenter",false);}
                 CaptureLayout();state.AutoStart=auto;state.Language=language.SelectedIndex==0?"ru":"uk";state.FontSize=double.Parse((string)font.SelectedItem);
                 (state.NotesFontSize,state.NotesHeight)=readNotes();saveMotion();
-                AddHistory(T("Настройки изменены","Налаштування змінено"));Build();Title=T("Центр служения","Центр служіння")+" · "+BuildInfo.Version;Settings();if(TryPersist())ShowNotice(NoticeLevel.Success,T("Настройки сохранены","Налаштування збережено"));
+                AddHistory(T("Настройки изменены","Налаштування змінено"));Build();Title=BuildInfo.WindowTitle(state.Language);Settings();if(TryPersist())ShowNotice(NoticeLevel.Success,T("Настройки сохранены","Налаштування збережено"));
             }catch(Exception error){ReportError(T("Не удалось применить настройки","Не вдалося застосувати налаштування"),error);}
         });apply.Tag="ApplyGeneralSettings";apply.Style=(Style)FindResource("AccentButton");form.Children.Add(apply);
         form.Children.Add(Button(T("Резервные копии заметок","Резервні копії нотаток"),OpenNotesFolder));

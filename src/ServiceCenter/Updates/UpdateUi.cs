@@ -32,7 +32,7 @@ public sealed partial class MainWindow
             {
                 await Task.Delay(1200,updatesLife.Token);
                 if(Environment.GetCommandLineArgs().Skip(1).Contains("--after-update"))
-                    AppDialogs.Message(this,T("Что нового","Що нового")+" · "+BuildInfo.Version,
+                    AppDialogs.Message(this,T("Что нового","Що нового")+" · "+BuildInfo.Product+" "+BuildInfo.Version,
                         T(ReleaseIdentity.Russian,ReleaseIdentity.Ukrainian),state.Language=="uk");
                 CleanOldHelpers();
                 if(state.CheckUpdatesAtStartup&&Environment.GetEnvironmentVariable("SERVICECENTER_DATA")==null)
@@ -113,7 +113,7 @@ public sealed partial class MainWindow
         void Head(string text)=>form.Children.Add(new TextBlock{Text=text,Style=(Style)FindResource("SettingsHeading"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(3,12,3,6)});
         string Notes(ReleaseTicket r)=>T(r.Ru,r.Uk);
         var header=new WrapPanel();
-        header.Children.Add(Text(T("Установлена версия ","Встановлено версію ")+BuildInfo.Version));
+        header.Children.Add(Text(BuildInfo.WindowTitle(state.Language)));
         var check=Button(T("Проверить обновления","Перевірити оновлення"),()=>_=CheckForUpdates());
         check.Tag="CheckUpdates";check.IsEnabled=!busy;header.Children.Add(check);
         form.Children.Add(header);

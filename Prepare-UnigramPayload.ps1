@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 [CmdletBinding()]
-param([string]$Payload=(Join-Path $PSScriptRoot 'artifacts/Unigram-0.32.4'))
+param([string]$Payload=(Join-Path $PSScriptRoot 'artifacts/Unigram-0.32.9'))
 $ErrorActionPreference='Stop'
 $Payload=[IO.Path]::GetFullPath($Payload)
 if(-not $Payload.StartsWith([IO.Path]::GetFullPath($PSScriptRoot)+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Payload must remain in the project.'}

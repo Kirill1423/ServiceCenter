@@ -28,8 +28,10 @@ public static class Program
             {
                 var store=new StateStore(data);
                 if(store.IsFirstRun && !SetupWizard.Start(store)){app.Shutdown();return;}
+                var profile=store.Load();
+                splash.SetLanguage(profile.Language);
                 splash.Show();await app.Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ContextIdle);if(app.Dispatcher.HasShutdownStarted)return;
-                var window=new MainWindow(store);app.MainWindow=window;mainCreated=true;
+                var window=new MainWindow(store,profile);app.MainWindow=window;mainCreated=true;
                 void Ready(object? source,EventArgs e){window.ContentRendered-=Ready;window.Loaded-=MinimizedReady;splash.Complete();}
                 void MinimizedReady(object source,RoutedEventArgs e){if(window.WindowState==WindowState.Minimized)Ready(source,e);}
                 window.ContentRendered+=Ready;window.Loaded+=MinimizedReady;window.Show();app.ShutdownMode=ShutdownMode.OnMainWindowClose;
@@ -46,10 +48,11 @@ public sealed partial class MainWindow:Window
     readonly Grid panels=new();readonly ContentControl center=new();readonly WrapPanel folders=new();readonly TextBlock status=new();
     string mode;bool ready;Brush bg=null!,surface=null!,fg=null!,muted=null!,accent=null!;
     string T(string ru,string uk)=>state.Language=="uk"?uk:ru;
-    public MainWindow(StateStore store)
+    public MainWindow(StateStore store):this(store,store.Load()){}
+    internal MainWindow(StateStore store,AppState profile)
     {
-        this.store=store;state=store.Load();ApplyMotion();InstallMotion();mode="presenter";state.Mode=mode;
-        Title=T("Центр служения","Центр служіння")+" · "+BuildInfo.Version;MinWidth=1050;MinHeight=700;
+        this.store=store;state=profile;ApplyMotion();InstallMotion();mode="presenter";state.Mode=mode;
+        Title=BuildInfo.WindowTitle(state.Language);MinWidth=1050;MinHeight=700;
         Width=state.Width;Height=state.Height;
         Left=Math.Clamp(state.Left,SystemParameters.VirtualScreenLeft,Math.Max(SystemParameters.VirtualScreenLeft,SystemParameters.VirtualScreenLeft+SystemParameters.VirtualScreenWidth-200));
         Top=Math.Clamp(state.Top,SystemParameters.VirtualScreenTop,Math.Max(SystemParameters.VirtualScreenTop,SystemParameters.VirtualScreenTop+SystemParameters.VirtualScreenHeight-100));

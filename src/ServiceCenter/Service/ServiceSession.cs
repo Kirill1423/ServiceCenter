@@ -49,7 +49,6 @@ public sealed partial class MainWindow
         if(active)
         {
             modelJob?.Cancel();
-            ClearChatNotices();
             if(auditBusy){auditStop?.Cancel();status.Text=T("Проверка библиотеки остановлена","Перевірку бібліотеки зупинено");}
             serviceSaveAt=Environment.TickCount64+15000;
         }

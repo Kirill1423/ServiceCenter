@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-param([string]$App=(Join-Path $PSScriptRoot '../artifacts/release-0.32.8/app/ServiceCenter.exe'))
+param([string]$App=(Join-Path $PSScriptRoot '../artifacts/release-0.32.9/app/ServiceCenter.exe'))
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $folder=Join-Path $PSScriptRoot ('../artifacts/first-start-'+[Guid]::NewGuid().ToString('N'))
@@ -12,8 +12,8 @@ function Wait-TestWindow($process,[bool]$setup){
         Start-Sleep -Milliseconds 150
         $process.Refresh()
         if($process.HasExited){throw 'Test application stopped early'}
-        if($setup -and $process.MainWindowTitle -eq 'Первоначальная настройка'){return}
-        if(!$setup -and $process.MainWindowTitle -match '^Центр служения · \d+\.\d+\.\d+'){return}
+        if($setup -and $process.MainWindowTitle -eq 'SINAI · Первоначальная настройка'){return}
+        if(!$setup -and $process.MainWindowTitle -match '^SINAI — Центр служения · \d+\.\d+\.\d+'){return}
     }while($watch.Elapsed.TotalSeconds -lt 70)
     throw "Expected a different window. Current title $($process.MainWindowTitle)"
 }

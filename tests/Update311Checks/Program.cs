@@ -192,9 +192,15 @@ static class Program
         Check(Field(main,"assistantPair")==null&&Field(other,"speechReceiver")==null,"No implicit microphone or model access");
         await ComparisonLink.Fetch((string)Field(other,"comparisonRemoteCode")!,CancellationToken.None,probe:true);
         Check(true,"Comparison probe via negotiated ticket");
+        var diagnostics=await (Task<DiagnosticSnapshot>)typeof(MainWindow).GetMethod("Diagnose",flags)!.Invoke(main,[CancellationToken.None])!;
+        string report=diagnostics.Export();
+        Check(diagnostics.Lines.Any(x=>x.Name=="Связь между ПК"&&x.Level==ServiceLevel.Ready)&&
+            diagnostics.Lines.Any(x=>x.Name=="Нагрузка · второй ПК"&&x.Summary.Contains("RAM"))&&
+            !report.Contains("127.0.0.1")&&!report.Contains(first.Address.Key)&&!report.Contains("Титры"),
+            "Paired diagnostics include remote telemetry without identity or pairing secrets");
         var primaryState=(AppState)Field(main,"state")!;var secondaryState=(AppState)Field(other,"state")!;
-        Task<string> Route(PhoneTarget target,PhoneAction action)=>(Task<string>)typeof(MainWindow).GetMethod("RoutePhone",flags)!
-            .Invoke(main,[target,action,"",CancellationToken.None])!;
+        Task<string> Route(PhoneTarget target,PhoneAction action,string argument="")=>(Task<string>)typeof(MainWindow).GetMethod("RoutePhone",flags)!
+            .Invoke(main,[target,action,argument,CancellationToken.None])!;
         primaryState.ServiceActive=true;
         Check((await Route(PhoneTarget.Secondary,PhoneAction.Lock)).Contains("не запущено")&&!secondaryState.PhoneLocked,"Inactive secondary refuses control");
         secondaryState.ServiceActive=true;
@@ -207,6 +213,36 @@ static class Program
         Check((await Route(PhoneTarget.Secondary,PhoneAction.Music)).Contains("заблокировано"),"Media lock enforced");
         await Route(PhoneTarget.Both,PhoneAction.Unlock);
         Check((await Route(PhoneTarget.Secondary,PhoneAction.Shot)).Contains("нет слайда"),"No desktop fallback");
+        string hallFile=SlideFile("1. Сверка","Первая строка песни");
+        string streamFile=SlideFile("2. Сверка","Первая строка песни");
+        string wrongFile=SlideFile("3. Сверка","Другая песня");
+        var oldHall=primaryState.SongQueue.ToArray();var oldStream=secondaryState.SongQueue.ToArray();
+        primaryState.SongQueue.Clear();primaryState.SongQueue.Add(hallFile);
+        secondaryState.SongQueue.Add(wrongFile);
+        var mismatch=await Route(PhoneTarget.Both,PhoneAction.Open,"1");
+        Check(mismatch.Contains("различаются")&&primaryState.OpenSong!=hallFile&&secondaryState.OpenSong!=wrongFile,"Mismatched versions refused before opening");
+        secondaryState.SongQueue[1]=streamFile;
+        var shown=QueuePage.Read(await Route(PhoneTarget.Secondary,PhoneAction.SelectionList,"?Сверка"));
+        Check(shown is {Count:1}&&shown.Text.Contains("Сверка")&&!shown.Text.Contains(root),"Remote filtered queue contains titles only");
+        secondaryState.SongQueue.Reverse();
+        string staleReply=await Route(PhoneTarget.Secondary,PhoneAction.SelectionOpen,shown!.Select(1));
+        Check(staleReply.Contains("устарел")&&secondaryState.OpenSong!=streamFile,"Remote reorder cancels selection");
+        secondaryState.SongQueue.Reverse();
+        Check((await Route(PhoneTarget.Secondary,PhoneAction.SelectionOpen,shown.Select(1))).Contains("устарел"),"Consumed selection cannot replay");
+        string pairResult=await Route(PhoneTarget.Both,PhoneAction.Open,"1");
+        Check(primaryState.OpenSong==hallFile&&secondaryState.OpenSong==streamFile,"Two queues in different order · "+pairResult);
+        secondaryState.SongQueue.Add(wrongFile);
+        Task Say(string message)=>(Task)typeof(MainWindow).GetMethod("RunJarvis",flags)!.Invoke(main,[message,CancellationToken.None])!;
+        await Say("Найди песню «Сверка» на трансляции");
+        await Say("Открой вторую");
+        Check(secondaryState.OpenSong==wrongFile&&primaryState.OpenSong==hallFile,"Desktop follow-up uses stream result position, hall unchanged");
+        primaryState.SongQueue.Clear();primaryState.SongQueue.AddRange(oldHall);
+        secondaryState.SongQueue.Clear();secondaryState.SongQueue.AddRange(oldStream);
+        foreach(var host in new[]{main,other})
+            typeof(MainWindow).GetMethod("ClosePresentation",flags)!.Invoke(host,null);
+        // Opening the verified pair switched the main workspace to presenter mode.
+        typeof(MainWindow).GetMethod("Settings",flags)!.Invoke(main,null);
+        Click(main,"SettingsCategory:computers");
         var sample=new PngBitmapEncoder();
         sample.Frames.Add(BitmapFrame.Create(BitmapSource.Create(8,8,96,96,PixelFormats.Bgr32,null,new byte[256],32)));
         using var stream=new MemoryStream();sample.Save(stream);

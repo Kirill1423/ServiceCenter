@@ -117,6 +117,15 @@ static partial class JarvisChecks
         int applied=0,processed=0;
         long version=1;
         var routed=new List<(PhoneTarget,PhoneAction)>();
+        Check(PhonePhrases.Parse("Джарвис, пожалуйста, на обоих ПК покажи следующий слайд!") is ("/next",PhoneTarget.Both)
+            &&PhonePhrases.Parse("Постав музику на паузу на другому ПК") is ("/music pause",PhoneTarget.Secondary)
+            &&PhonePhrases.Parse("Виведи Ів 3:16 на екран") is ("/verse ів 3:16",null)
+            &&PhonePhrases.Parse("Найди в Библии Бог есть любовь") is ("/find бог есть любовь",null)
+            &&PhonePhrases.Parse("Выведи видео на экран") is ("/video show",null)
+            &&PhonePhrases.Parse("Открой песню № 2 из очереди") is ("/open 2",null),"RU/UK operator phrases and exact arguments");
+        Check(new[]{"Не покажи слайд","Покажи слайд?","Как включи музыку","Следующий слайд и останови видео",
+            "Покажи слайд\nна втором ПК","Покажи слайд на втором ПК на обоих ПК","Разблокируй управление","/next"}
+            .All(s=>PhonePhrases.Parse(s)==null),"No embedded, ambiguous or administrative phrases");
         var test=new JarvisBotSession(api,config,file,false,()=>true,_=>{},_=>{},(_,_)=>Task.FromResult(""),()=>"ready",()=>"")
         {CanChange=()=>true,LockVersion=()=>version,
             Incoming=(a,path,t,c)=>{processed++;return Task.FromResult("received");},
@@ -124,14 +133,14 @@ static partial class JarvisChecks
             Control=(target,action,arg,_)=>{routed.Add((target,action));return Task.FromResult("ok");}};
         var loop=test.Run();Push(Msg(61,admin,"/next"));await Wait(()=>mock.LastOffset==62);
         Push(Msg(62,admin,"/pc both"),Msg(63,admin,"/next"),Msg(64,other,"/status"),Msg(65,other,"/unlock"),
-            Msg(66,other,"/show"),Msg(67,admin,"/hide",age:20),Msg(68,admin,"/pc 2"),Msg(69,admin,"/unlock"));
+            Msg(66,other,"Покажи слайд"),Msg(67,admin,"Скрой слайд",age:20),Msg(68,admin,"/pc 2"),Msg(69,admin,"/unlock"));
         await Wait(()=>mock.LastOffset==70);
         Push(Msg(70,other,"/queue"),Msg(71,other,"/shot"),Msg(72,other,"/music play"),
-            Msg(73,admin,"/video pause"),Msg(74,admin,"/verse Ін 3:16"),Msg(75,admin,"/open 2"));
+            Msg(73,admin,"На основному ПК постав відео на паузу"),Msg(74,admin,"/verse Ін 3:16"),Msg(75,admin,"Открой песню 2"));
         await Wait(()=>mock.LastOffset==76);
         Check(routed.SequenceEqual([(PhoneTarget.Both,PhoneAction.Next),(PhoneTarget.Primary,PhoneAction.Status),
             (PhoneTarget.Secondary,PhoneAction.Unlock),(PhoneTarget.Primary,PhoneAction.Queue),
-            (PhoneTarget.Secondary,PhoneAction.Video),(PhoneTarget.Secondary,PhoneAction.Verse),(PhoneTarget.Secondary,PhoneAction.Open)]),"Private targets, admin unlock, projector permission and expiry");
+            (PhoneTarget.Primary,PhoneAction.Video),(PhoneTarget.Secondary,PhoneAction.Verse),(PhoneTarget.Secondary,PhoneAction.Open)]),"Private targets, one-off routing, admin unlock, projector permission and expiry");
         string Option(int row)=>mock.Sent.Last().GetProperty("reply_markup").GetProperty("inline_keyboard")[row][0].GetProperty("callback_data").GetString()!;
         Push(new{update_id=76,message=new{from=new{id=admin,is_bot=false},chat=new{id=admin,type="private"},
             date=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),forward_origin=new{},text="/next"}});
@@ -218,6 +227,49 @@ static partial class JarvisChecks
         config.Change(file,0,admin,config.User(admin)!,"rights");
         Check(config.PersonalFor(admin).Length==1&&config.Connect(111,"AnotherBot",TestKey).Personal.Count==0,"Access edits preserve notes, changing bot isolates them");
         memoryBot.Stop();try{await runMemory;}catch(OperationCanceledException){}
+        Check(PhonePhrases.Parse("Открой третью песню на обоих компьютерах") is ("/open 3",PhoneTarget.Both)
+            &&PhonePhrases.Parse("Покажи второй куплет") is ("/stanza 2",null)
+            &&PhonePhrases.Parse("Выведи Иоанна 3:16 только на основном компьютере") is ("/verse иоанна 3:16",PhoneTarget.Primary)
+            &&PhonePhrases.Parse("Останови музыку и верни фон") is ("/stopbackground",null)
+            &&PhonePhrases.Parse("Что сейчас показывается на втором компьютере?") is ("/status",PhoneTarget.Secondary),"Audit requests 5/5");
+        Check(PhonePhrases.Parse("Ні, покажи третій куплет") is ("/stanza 3",null)
+            &&PhonePhrases.Parse("Повтори приспів") is ("/chorus 1",null),"Correction and repeat");
+        Check(SongCommands.Section(["1. Мир","продолжение","Приспів","2. Свет"],false,2)==3
+            &&SongCommands.Section(["Куплет 2","Куплет 2"],false,2)==-1
+            &&SongCommands.Suggest(["Свет","Поём","Мир","Поём"],false,2)==2,"Stanza boundaries and unlabelled suggestion");
+        var queueSample=new List<string>{"Мир.pptx","Свет дня.pptx","Свет утра.pptx"};
+        Check(JarvisBotSession.Describe("/open 3",false)=="Открыть песню № 3"&&
+            JarvisBotSession.Describe("/next",true)=="Наступний слайд"&&
+            !JarvisBotSession.PossibleInstruction("Как лучше оформить слайды?")&&
+            !JarvisBotSession.PossibleInstruction("Не переключай слайды"),"Human-readable commands and excluded questions");
+        var remoteId=Guid.NewGuid();
+        var actionsTaken=new List<(PhoneTarget,PhoneAction,string)>();
+        var dialogue=new JarvisBotSession(api,config,file,false,()=>true,_=>{},_=>{},
+            (_,_)=>Task.FromResult("stream next"),()=>"ready",()=>""){
+            Paired=()=>true,QueueSnapshot=()=>queueSample.ToArray(),
+            Control=(dest,kind,arg,_)=>{actionsTaken.Add((dest,kind,arg));return Task.FromResult(kind==PhoneAction.SelectionList?$"{remoteId:N}|0|2|1. Мир\n2. Свет":"ok");}};
+        var conversation=dialogue.Run();
+        Push(Msg(110,admin,"offline"));await Wait(()=>mock.LastOffset==111);
+        Push(Msg(111,admin,"Найди песню «Свет»"),Msg(112,admin,"Открой вторую"));
+        await Wait(()=>mock.LastOffset==113);
+        Check(actionsTaken.SequenceEqual([(PhoneTarget.Primary,PhoneAction.Open,"3")]),"Ordinal maps to latest hall results");
+        Push(Msg(113,admin,"Покажи второй куплет"),Msg(114,admin,"Трансляция"));
+        await Wait(()=>mock.LastOffset==115);
+        Check(actionsTaken.Count==2&&actionsTaken.Last()==(PhoneTarget.Secondary,PhoneAction.Stanza,"2"),"One-off target clarification");
+        Push(Msg(115,admin,"Найди песню «Свет»"));await Wait(()=>mock.LastOffset==116);
+        queueSample.Reverse();
+        Push(Msg(116,admin,"Открой вторую"),Msg(117,admin,"Хочется увидеть продолжение слайдов"));
+        await Wait(()=>mock.LastOffset==118);
+        Check(actionsTaken.Count==2,"Changed queue expires the list and model proposal cannot execute");
+        Push(Msg(118,admin,"Выполни"));await Wait(()=>mock.LastOffset==119);
+        Check(actionsTaken.Count==3&&actionsTaken.Last()==(PhoneTarget.Secondary,PhoneAction.Next,""),"Model suggestion confirmed through command checks");
+        Push(Msg(119,admin,"Покажи очередь на трансляции"),Msg(120,admin,"Відкрий другу"));
+        await Wait(()=>mock.LastOffset==121);
+        Check(actionsTaken.Count==5&&actionsTaken.Last()==(PhoneTarget.Secondary,PhoneAction.SelectionOpen,$"{remoteId:N} 2"),"Stream choice keeps its original target and ticket");
+        Push(Msg(121,admin,"Найди песню «Свет» на втором ПК"),Msg(122,admin,"Открой вторую",age:10));
+        await Wait(()=>mock.LastOffset==123);
+        Check(actionsTaken.Count==6&&actionsTaken.Last().Item2==PhoneAction.SelectionList,"Expired stream choice cannot run");
+        dialogue.Stop();try{await conversation;}catch(OperationCanceledException){}
         Check(config.Connect(111,"AnotherBot",TestKey).People.Length==0,"No implicit transfer of operators");
     }
     static async Task PhoneWindow(MainWindow w,bool live)

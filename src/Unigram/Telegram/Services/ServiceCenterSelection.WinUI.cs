@@ -38,7 +38,7 @@ public static class ServiceCenterSelection
     }
     static async Task SendAsync(BridgePacket request)
     {
-        string name=GetPipe()??throw new InvalidOperationException("Центр служения не подключён.");
+        string name=GetPipe()??throw new InvalidOperationException("SINAI не подключён.");
         using var cancellation=new CancellationTokenSource(TimeSpan.FromSeconds(10));
         using var pipe=new NamedPipeClientStream(".",name,PipeDirection.InOut,PipeOptions.Asynchronous);
         await pipe.ConnectAsync(cancellation.Token).ConfigureAwait(false);

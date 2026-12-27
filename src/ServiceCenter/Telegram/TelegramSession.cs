@@ -70,7 +70,7 @@ public sealed class TelegramSession: IAsyncDisposable
         try
         {
             Directory.CreateDirectory(directory);
-            await Request("setTdlibParameters",default,("use_test_dc",false),("database_directory",Path.Combine(directory,"database")),("files_directory",Path.Combine(directory,"files")),("database_encryption_key",credentials.DatabaseKey),("use_file_database",true),("use_chat_info_database",true),("use_message_database",true),("use_secret_chats",false),("api_id",credentials.ApiId),("api_hash",credentials.ApiHash),("system_language_code","ru"),("device_model","Центр служения · Windows"),("system_version",Environment.OSVersion.VersionString),("application_version",BuildInfo.Version)).ConfigureAwait(false);
+            await Request("setTdlibParameters",default,("use_test_dc",false),("database_directory",Path.Combine(directory,"database")),("files_directory",Path.Combine(directory,"files")),("database_encryption_key",credentials.DatabaseKey),("use_file_database",true),("use_chat_info_database",true),("use_message_database",true),("use_secret_chats",false),("api_id",credentials.ApiId),("api_hash",credentials.ApiHash),("system_language_code","ru"),("device_model",BuildInfo.Product+" · Windows"),("system_version",Environment.OSVersion.VersionString),("application_version",BuildInfo.Version)).ConfigureAwait(false);
         }
         catch(Exception ex){Failed?.Invoke(ex.Message);}
     }

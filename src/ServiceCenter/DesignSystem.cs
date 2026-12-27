@@ -22,7 +22,7 @@ public sealed partial class MainWindow
     {
         var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(10,0,12,0)};
         row.Children.Add(new Image{Source=BrandImage(24),Width=24,Height=24,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)});
-        row.Children.Add(new TextBlock{Text=T("ЦЕНТР СЛУЖЕНИЯ","ЦЕНТР СЛУЖІННЯ"),FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=fg,VerticalAlignment=VerticalAlignment.Center});
+        row.Children.Add(new TextBlock{Text=BuildInfo.Product,ToolTip=BuildInfo.WindowTitle(state.Language),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=fg,VerticalAlignment=VerticalAlignment.Center});
         return row;
     }
     [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);

@@ -3591,7 +3591,7 @@ namespace Telegram.Views
                     }
                     catch (Exception error)
                     {
-                        var notice = new ContentDialog { XamlRoot = XamlRoot, Title = "Центр служения", Content = error.Message, CloseButtonText = "Закрыть" };
+                        var notice = new ContentDialog { XamlRoot = XamlRoot, Title = "SINAI", Content = error.Message, CloseButtonText = "Закрыть" };
                         await notice.ShowAsync();
                     }
                 };

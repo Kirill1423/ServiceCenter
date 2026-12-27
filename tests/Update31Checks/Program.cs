@@ -80,7 +80,7 @@ static class SetupChecks
             Verify(Get<TextBlock>(w,"SetupError").Visibility==Visibility.Visible,"Reject empty name");
             Get<TextBox>(w,"ComputerName").Text="Трансляція";
             Click(w,"Language-uk");Click(w,"Role-Secondary");
-            Verify(w.Title.Contains("налаштування")&&Get<TextBox>(w,"ComputerName").Text=="Трансляція","Language switch keeps draft");
+            Verify(w.Title=="SINAI · Початкове налаштування"&&Get<TextBox>(w,"ComputerName").Text=="Трансляція","Language switch keeps draft");
             Click(w,"Next");
             Verify(Get<ComboBox>(w,"SetupProfile").SelectedIndex==2,"Second computer suggests chroma");
             Verify(((Canvas)Get<Viewbox>(w,"SetupPreview").Child).Children.OfType<Border>().Any(b=>Equals(b.Tag,"CaptionBand")),"Preview renders real lower third");

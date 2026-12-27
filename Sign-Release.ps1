@@ -41,7 +41,7 @@ try{
     if($speech){$checksums+="$((Get-FileHash $speech.FullName -Algorithm SHA256).Hash)  $($speech.Name)"}
     $checksums|Set-Content (Join-Path $dir "ServiceCenter-$version-SHA256.txt") -Encoding utf8NoBOM
     @(
-        "## Центр служения · $version"
+        "## SINAI — Центр служения · $version"
         ''
         if($Preview){
             '**Тестовый выпуск.** Для установки из программы откройте «Настройки → Обновления», выберите «Стабильные и тестовые» и нажмите «Проверить обновления».'
@@ -49,6 +49,8 @@ try{
         }
         $ru
         ''
+        "[Диагностика](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/diagnostics.md)"
+        "[Команды Telegram](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/phone-phrases.md)"
         "[Память Джарвиса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/jarvis-memory.md)"
         "[Подсказки стихов](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/sermon-hints.md)"
         "[Материалы, уведомления и права Джарвиса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/phone-materials.md)"
@@ -64,7 +66,7 @@ try{
         ''
         "Для установки на Windows 10/11 x64 скачайте **$($exe.Name)**. Закройте программу перед запуском установщика. Настройки → Обновления."
         ''
-        "## Центр служіння · $version"
+        "## SINAI — Центр служіння · $version"
         ''
         if($Preview){
             '**Тестовий випуск.** Для встановлення з програми відкрийте «Налаштування → Оновлення», виберіть «Стабільні й тестові» та натисніть «Перевірити оновлення».'
@@ -72,6 +74,8 @@ try{
         }
         $uk
         ''
+        "[Діагностика](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/diagnostics.md)"
+        "[Команди Telegram](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/phone-phrases.md)"
         "[Пам'ять Джарвіса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/jarvis-memory.md)"
         "[Підказки віршів](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/sermon-hints.md)"
         "[Матеріали, сповіщення й права Джарвіса](https://github.com/Kirill1423/ServiceCenter/blob/v$version/docs/phone-materials.md)"

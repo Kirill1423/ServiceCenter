@@ -33,10 +33,13 @@ namespace ServiceCenter
             CancelPhoneWork();state.PhoneLocked=locked;phoneTicket=Guid.NewGuid();RefreshGuard();Persist();
             AddHistory("Telegram · "+GuardLabel);
         }
+        string lastPhoneTitle="";
+        string LivePhoneTitle()=>videoScreen==null&&output is {Connected:true,Live:true}&&lastPhoneTitle.Length is >0 and <=180
+            &&lastPhoneTitle.IndexOfAny(['\\','/','\n','\r'])<0?" · "+lastPhoneTitle:"";
         string LocalPhone(PhoneAction action)
         {
             if(closingWindow||!ServiceRunning)return T("Служение не запущено","Служіння не розпочато");
-            if(action==PhoneAction.Status)return state.ComputerName+" · "+GuardLabel+"\n"+OutputLabel()+"\n"+
+            if(action==PhoneAction.Status)return state.ComputerName+" · "+GuardLabel+"\n"+OutputLabel()+LivePhoneTitle()+"\n"+
                 T("В очереди","У черзі")+" · "+state.SongQueue.Count;
             if(action is PhoneAction.Lock or PhoneAction.Unlock)
             {
@@ -104,7 +107,7 @@ namespace ServiceCenter
             if(phoneOrder!=null)return T("ПК занят","ПК зайнятий");
             phoneOrder=new(view.Ticket,view.Stamp,action,arg);
             phoneWait=new(TaskCreationOptions.RunContinuationsAsynchronously);
-            try{return await phoneWait.Task.WaitAsync(TimeSpan.FromSeconds(action==PhoneAction.Open?22:7),token);}
+            try{return await phoneWait.Task.WaitAsync(TimeSpan.FromSeconds(action is PhoneAction.Open or PhoneAction.MatchedOpen or PhoneAction.OpenNamed or PhoneAction.SelectionOpen?22:7),token);}
             catch(TimeoutException){return T("Нет подтверждения. Проверьте /status.","Немає підтвердження. Перевірте /status.");}
             finally{phoneOrder=null;phoneWait=null;}
         }
@@ -112,6 +115,18 @@ namespace ServiceCenter
         {
             token.ThrowIfCancellationRequested();
             if(!ServiceRunning||!state.ComparisonPrimary||closingWindow)return NoPhone;
+            if(action is PhoneAction.SelectionList or PhoneAction.SelectionOpen)
+                return target==PhoneTarget.Secondary?await RemotePhone(action,arg,token):
+                    target==PhoneTarget.Primary?await PhoneWork(action,arg,token):NoPhone;
+            if(target==PhoneTarget.Both&&action==PhoneAction.OpenNamed)
+            {
+                var songs=SongCommands.Matches(state.SongQueue,Telegram.PresentationFiles.Key(arg+".pptx"));
+                if(songs.Length!=1)return T("Уточните песню из /queue.","Уточніть пісню з /queue.");
+                arg=(songs[0]+1).ToString();action=PhoneAction.Open;
+            }
+            if(target==PhoneTarget.Both&&action==PhoneAction.Open)return await OpenPair(arg,token);
+            if(target==PhoneTarget.Both&&action==PhoneAction.Slide)
+                return T("Разбивка может отличаться. Выберите один ПК или укажите куплет.","Поділ може відрізнятися. Виберіть один ПК або вкажіть куплет.");
             var lines=new List<string>();
             var remote=target==PhoneTarget.Primary?null:RemotePhone(action,arg,token);
             if(target!=PhoneTarget.Secondary)lines.Add(T("Основной ПК · ","Основний ПК · ")+await PhoneWork(action,arg,token));

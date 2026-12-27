@@ -81,7 +81,7 @@ internal sealed class SetupWizard : Window
     }
     void Render()
     {
-        Title=T("Первоначальная настройка","Початкове налаштування");
+        Title=BuildInfo.Product+" · "+T("Первоначальная настройка","Початкове налаштування");
         nameField=null;
         var root=new DockPanel{Margin=new Thickness(28,18,28,18)};
         var header=new DockPanel{Margin=new Thickness(0,0,0,18)};
@@ -95,7 +95,7 @@ internal sealed class SetupWizard : Window
             languages.Children.Add(langButton);
         }
         Docked(header,languages,Dock.Right);
-        header.Children.Add(Line(T("Центр служения","Центр служіння"),18,false,true));
+        header.Children.Add(Line(BuildInfo.Product+" — "+BuildInfo.Subtitle(draft.Language),18,false,true));
         Docked(root,header,Dock.Top);
 
         var progress=new Grid{Margin=new Thickness(0,0,0,19)};

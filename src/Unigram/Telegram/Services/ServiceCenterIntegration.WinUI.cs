@@ -111,7 +111,7 @@ public static class ServiceCenterIntegration
         }
         catch(Exception error)
         {
-            try{await new ContentDialog{XamlRoot=root,Title="Центр служения",Content=error.Message,CloseButtonText="Закрыть"}.ShowAsync();}
+            try{await new ContentDialog{XamlRoot=root,Title="SINAI",Content=error.Message,CloseButtonText="Закрыть"}.ShowAsync();}
             catch(Exception ex){Logger.Exception(ex);}
         }
         finally{Opening.TryRemove(key,out _);}
@@ -181,7 +181,7 @@ public static class ServiceCenterIntegration
         }
         catch(Exception error)
         {
-            try{await new ContentDialog{XamlRoot=root,Title="Центр служения",Content=error.Message,CloseButtonText="Закрыть"}.ShowAsync();}
+            try{await new ContentDialog{XamlRoot=root,Title="SINAI",Content=error.Message,CloseButtonText="Закрыть"}.ShowAsync();}
             catch(Exception ex){Logger.Exception(ex);}
         }
         finally{Opening.TryRemove(key,out _);}
@@ -230,7 +230,7 @@ public static class ServiceCenterIntegration
         }
         catch(Exception error)
         {
-            try{await new ContentDialog{XamlRoot=root,Title="Центр служения",Content=error.Message,CloseButtonText="Закрыть"}.ShowAsync();}
+            try{await new ContentDialog{XamlRoot=root,Title="SINAI",Content=error.Message,CloseButtonText="Закрыть"}.ShowAsync();}
             catch(Exception ex){Logger.Exception(ex);}
         }
         finally{Opening.TryRemove(key,out _);}
@@ -305,7 +305,7 @@ public static class ServiceCenterIntegration
             var contents=text!=null?new InputMessageContent[]{new InputMessageText(new FormattedText(text,Array.Empty<TextEntity>()),new LinkPreviewOptions{IsDisabled=true},false)}:paths.Select(path=>(InputMessageContent)new InputMessageDocument(new InputDocument(new InputFileLocal(path),null,true),null)).ToArray();
             await navigation.ShowPopupAsync(new ChooseChatsPopup(),new ChooseChatsConfigurationPostMessages(contents));
         }
-        catch(Exception error){await navigation.ShowPopupAsync(error.Message,"Центр служения",primary:"Закрыть");}
+        catch(Exception error){await navigation.ShowPopupAsync(error.Message,"SINAI",primary:"Закрыть");}
     }
 }
 
@@ -444,7 +444,7 @@ public partial class ClientService
             active.Identified=true;
             target=active.Job.Contact.ChatId;
         }
-        await Ask(target,"Я ИИ-помощник. Пишу по поручению оператора «Центра служения».");
+        await Ask(target,"Я ИИ-помощник. Пишу по поручению оператора SINAI.");
         return JsonSerializer.SerializeToElement(true);
     }
     internal Task<string> RequestServiceCenterAsync(string json,CancellationToken token)=>_client.RequestServiceCenterAsync(json,token);

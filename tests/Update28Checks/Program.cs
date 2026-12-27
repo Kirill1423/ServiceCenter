@@ -147,6 +147,29 @@ static class ServiceChecks
         Check(Get<Window>(w,"serviceWindow")==null&&!Get<DispatcherTimer>(w,"serviceTimer").IsEnabled,"No automatic preflight");
         await Wait(()=>((PreparationBadge)Invoke(w,"Badge",path)!).State==PreparationState.Ready);
         Check(true,"Selected plan warms even with background library disabled");
+        var originalFont=a.ActiveProjection.Font;
+        a.ActiveProjection.Font="MissingFontMarker123";
+        long beforeDiagnostics=output.FrameRevision;
+        var report=await (Task<DiagnosticSnapshot>)Invoke(w,"Diagnose",CancellationToken.None)!;
+        Check(report.Lines.Any(row=>row.Section=="output"&&row.Name=="Проектор"&&row.Level==ServiceLevel.Ready)&&
+            report.Lines.Any(row=>row.Name=="Материалы"&&row.Level==ServiceLevel.Error)&&
+            report.Lines.Any(row=>row.Name=="PowerPoint · PPTX"&&row.Level==ServiceLevel.Ready),"Diagnostics: active output, readable PPTX and missing track");
+        Check(report.Lines.Any(row=>row.LocalOnly.Contains("MissingFontMarker123")),"Missing fonts visible locally");
+        Check(report.Lines.Any(row=>row.LocalOnly.Contains("missing.wav")),"Missing track is identified locally");
+        var reportFile=Path.Combine(root,"diagnostics.txt");report.SaveTo(reportFile);
+        string exported=File.ReadAllText(reportFile);
+        Check(exported.StartsWith("SINAI — Центр служения · ")&&exported==report.Export()&&exported.Contains("Материалы"),"Readable diagnostic file on disk");
+        Check(exported.Contains(BuildInfo.Version)&&!new[]{root,screen.Device,"Воскресенье","missing.wav","Realtek","Qwen","MissingFontMarker123","Первый слайд"}.Any(exported.Contains),
+            "Diagnostic report omits file, caption, model, font and device identifiers");
+        a.ActiveProjection.Font=originalFont;
+        Invoke(w,"Settings");Invoke(w,"SelectSettingsCategory","diagnostics");w.UpdateLayout();
+        var scan=Tagged(w,"DiagnosticRun");var save=Tagged(w,"DiagnosticSave");
+        Check(!save.IsEnabled,"Report disabled until complete");
+        Click(scan);Click(scan);await Wait(()=>scan.Content?.ToString()=="Проверить систему");
+        Check(!save.IsEnabled,"Cancelled diagnostics cannot export stale data");
+        Click(scan);await Wait(()=>save.IsEnabled);
+        Check(output.FrameRevision==beforeDiagnostics&&!a.ServiceActive,"Settings check leaves projector and service untouched");
+        Invoke(w,"Presenter");
         Invoke(w,"RecordComparisons",new string[]{path},new int[]{2});
         Click(Tagged(w,"ServiceButton"));
         var panel=Get<Window>(w,"serviceWindow");await Wait(()=>Get<bool>(w,"probed"));
@@ -158,11 +181,19 @@ static class ServiceChecks
         Render((FrameworkElement)panel.Content,"preflight");
         Click(Tagged(panel,"ServiceRow:tracks"));
         Check(Get<HashSet<string>>(w,"expandedChecks").Contains("tracks"),"Expandable diagnostic details");
+        var cards=(System.Collections.IList)Get<object>(w,"chatCards");
+        Invoke(w,"ReceiveChatNotice",new ChatNotice(0,-101,2,"Группа","До начала",null));
         Click(Tagged(panel,"BeginService"));await Task.Delay(120);
+        Check(cards.Count==1,"Starting service keeps visible Telegram notifications");
         Check(a.ServiceActive&&store.Load().ServiceActive&&Get<bool>(Get<LibraryService>(w,"library"),"paused")&&
             Get<bool>(Get<PreparationWorker>(w,"preparation"),"paused"),"Mode saved, background workers paused");
         Invoke(w,"ReceiveChatNotice",new ChatNotice(0,-101,1,"Группа","Тест",null));
-        Check(((System.Collections.IList)Get<object>(w,"chatCards")).Count==0&&a.TelegramNotifications,"Temporary silence retains notification preference");
+        Check(cards.Count==2&&a.TelegramNotifications,"New Telegram notifications appear during service");
+        a.TelegramNotifications=false;
+        Invoke(w,"ArrangeChatNotices");
+        Invoke(w,"ReceiveChatNotice",new ChatNotice(0,-101,3,"Группа","Отключено",null));
+        Check(cards.Count==0,"Service respects disabled Telegram notifications");
+        a.TelegramNotifications=true;
         Invoke(w,"ScheduleTelegramRetry");
         Check(Get<long>(w,"telegramRetryAt")>Environment.TickCount64,"Disconnected Telegram schedules a delayed retry without immediate network access");
         Invoke(w,"ResetTelegramRetry");

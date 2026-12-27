@@ -30,7 +30,9 @@ public sealed partial class MainWindow
         if(outputDeviceLost){ShowNotice(NoticeLevel.Warning,T("Экран отключён","Екран відключено"),T("Ожидаю подключения выбранного экрана.","Очікую підключення вибраного екрана."),actionLabel:T("Настройки экрана","Налаштування екрана"),action:OpenOutputSettings);return;}
         if(presenterDocument==null||center.Content is not FrameworkElement view||!Equals(view.Tag,"PresenterSlides")){status.Text=T("Вывод доступен из режима докладчика, вне тестового просмотра.","Виведення доступне з режиму доповідача, поза тестовим переглядом.");return;}
         var monitor=OutputDisplays().FirstOrDefault(m=>m.Device==state.OutputDevice&&!m.Primary);if(monitor==null){ShowNotice(NoticeLevel.Warning,T("Экран вывода не выбран","Екран виведення не обрано"),T("Выберите второй экран в настройках.","Оберіть другий екран у налаштуваннях."),actionLabel:T("Настройки экрана","Налаштування екрана"),action:OpenOutputSettings);return;}
-        try{if(output?.Connected!=true)output!.Start(monitor,state.OutputColor,OutputBackground());output!.Send(PresentationFrame(monitor.Width),previewSlide+1,presenterDocument.Slides.Count);outputDeviceLost=false;outputStatus.Text=OutputLabel();AddHistory(T("Слайд отправлен на экран","Слайд надіслано на екран")+(state.BiblePreviewActive?" · "+presenterDocument.Slides[previewSlide].Tag:""));}catch(Exception e){ReportError(T("Не удалось обновить вывод","Не вдалося оновити виведення"),e);}
+        try{if(output?.Connected!=true)output!.Start(monitor,state.OutputColor,OutputBackground());output!.Send(PresentationFrame(monitor.Width),previewSlide+1,presenterDocument.Slides.Count);outputDeviceLost=false;
+            lastPhoneTitle=(state.BiblePreviewActive?Convert.ToString(presenterDocument.Slides[previewSlide].Tag):presentationTitle)??"";
+            outputStatus.Text=OutputLabel();AddHistory(T("Слайд отправлен на экран","Слайд надіслано на екран")+(state.BiblePreviewActive?" · "+presenterDocument.Slides[previewSlide].Tag:""));}catch(Exception e){ReportError(T("Не удалось обновить вывод","Не вдалося оновити виведення"),e);}
     }
     void OutputSettings(StackPanel form)
     {

@@ -26,7 +26,7 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
     }
     internal void Forget(long id)
     {
-        personalMenus.Remove(id);alertMenus.Remove(id);materials.Remove(id);ForgetSending(id);targets.Remove(id);Invalidate(id);
+        personalMenus.Remove(id);alertMenus.Remove(id);materials.Remove(id);ForgetSending(id);targets.Remove(id);requests.Remove(id);followUps.Remove(id);Invalidate(id);
         if(jobs.TryGetValue(id,out var task))task.Cancel();
         conversations.Remove(id);pending.Remove(id);
     }
@@ -145,13 +145,14 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
             }
             return;
         }
-        if(await MaterialMessage(person,m,text))return;
+        requests.Remove(id);
+        if(await MaterialMessage(person,m,text)){followUps.Remove(id);return;}
         if(text=="/notifications"||text=="/alerts"){await AlertMenu(person);return;}
         if(text is "/start" or "/help")
         {
             Audit(id,"help","requested");await Tell(id,Welcome(person));return;
         }
-        if(await PersonalText(person,text))return;
+        if(await PersonalText(person,text)){followUps.Remove(id);return;}
         if(await PhoneText(person,text,now-date))return;
         if(text=="/status"||text==T("Состояние","Стан"))
         {
@@ -164,7 +165,7 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
         {await Tell(id,T("Доступны текстовые запросы. Команды — /help.","Доступні текстові запити. Команди — /help."));return;}
         if(jobs.ContainsKey(id)||jobs.Count>=3){await Tell(id,T("Ещё готовлю ответ. Повторите позже.","Ще готую відповідь. Повторіть пізніше."));return;}
         Audit(id,"chat","requested");
-        _=Answer(id,text);
+        _=Answer(id,text,now-date is >=-2 and <=5);
     }
     string Welcome(BotPerson p)=>T("Доступ открыт","Доступ відкрито")+" · "+p.Name+"\n"+T("/notifications — уведомления\n","/notifications — сповіщення\n")+(p.Has(BotRights.Chat)?T("/personal — личные заметки · /new — новый разговор\n","/personal — особисті нотатки · /new — нова розмова\n"):"")+MaterialHelp(person:p)+(Control==null?"":Controls(p)+"\n")+
         T("Сэр, /status — состояние ПК, /tasks — поручения, /memory — общие заметки. Попробуйте «Попроси у Богдана список песен на завтра». Отправка только после выбора адресата.",
@@ -190,12 +191,13 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
         catch(OperationCanceledException){}
         catch(BotFailure){if(Active)state(T("Не удалось доставить ответ","Не вдалося доставити відповідь"));}
     }
-    async Task Answer(long id,string text)
+    async Task Answer(long id,string text,bool allowActions=false)
     {
         using var task=CancellationTokenSource.CreateLinkedTokenSource(life.Token);
         task.CancelAfter(TimeSpan.FromMinutes(3));jobs[id]=task;
         try
         {
+            if(allowActions&&await OfferInterpretation(id,text,task.Token))return;
             if(!conversations.TryGetValue(id,out var history))conversations[id]=history=[];
             string own=JarvisContext.Notes(access.PersonalFor(id),text,600);
             string memory=JarvisContext.Notes(facts().Split('\n'),text,own.Length==0?1500:900);
@@ -210,7 +212,7 @@ internal sealed partial class JarvisBotSession(JarvisBotApi api,JarvisBotAccess 
         }
         catch
         {
-            if(Active&&conversations.ContainsKey(id))await Tell(id,T("Модель не ответила. Проверьте подключение Джарвиса.","Модель не відповіла. Перевірте підключення Джарвіса."));
+            if(Active&&!task.IsCancellationRequested&&access.User(id)?.Has(BotRights.Chat)==true)await Tell(id,T("Модель не ответила. Проверьте подключение Джарвиса.","Модель не відповіла. Перевірте підключення Джарвіса."));
         }
         finally{jobs.Remove(id);}
     }

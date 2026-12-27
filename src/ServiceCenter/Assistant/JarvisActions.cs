@@ -16,11 +16,13 @@ public sealed partial class MainWindow
         var plan=JarvisPlan.Parse(clean);
         bool identity=AssistantTasks.IdentityQuestion(clean)||Regex.IsMatch(clean,@"(?i)^(кто ты такой|ты настоящий человек|ти справжня людина|представься|представся)[?! .]*$");
         Bubble(query,true,save:!JarvisPlan.IsNote(query),dialogue:!identity&&proposal==null&&plan.Count==0&&songChoice==null&&contactChoice==null);
+        if(await DesktopReply(clean,token))return;
         if(await HandleProposal(clean,token))return;
         if(identity)
-        {DropSongChoice();contactChoice=null;Bubble(Sir+T("я Джарвис, ИИ-помощник «Центра служения».","я Джарвіс, ШІ-помічник «Центру служіння»."));return;}
+        {DropSongChoice();contactChoice=null;Bubble(Sir+T("я Джарвис, ИИ-помощник SINAI.","я Джарвіс, ШІ-помічник SINAI."));return;}
         if(await TryContactChoice(clean,token))return;
         if(await TrySongChoice(clean,token))return;
+        if(await DesktopPhrase(clean,token))return;
         if(plan.Count==0)
         {
             if(state.BiblePrimary is string id&&Regex.IsMatch(clean,@"(?i)^\d?\s*\p{L}[\p{L}\s.’'-]{0,26}\d+[:.]\d+$"))
@@ -28,6 +30,7 @@ public sealed partial class MainWindow
                 var hint=await Task.Run(()=>VerseHints.Find(bible,id,clean,token),token);
                 if(hint!=null){VerseCard(hint);return;}
             }
+            if(await DesktopSuggestion(clean,token))return;
             await Converse(clean,token);return;
         }
         await ExecuteJarvis(plan,token);
@@ -37,7 +40,7 @@ public sealed partial class MainWindow
     void ForgetProposal()
     {
         if(proposal is {} old)old.Card.IsEnabled=false;
-        proposal=null;
+        proposal=null;desktopRequest=null;
     }
     async Task<bool> HandleProposal(string text,CancellationToken token)
     {
